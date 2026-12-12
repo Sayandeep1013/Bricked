@@ -2,9 +2,14 @@
 // complete" banner and the result card (GAME_PLAN §5.3, §18, §21, §22). Menus, the chapter map and the
 // settings live in their own files; this one also holds the small kit they share: icons and `Overlay`.
 import './panels.css';
+import type { WebGLRenderer } from 'three';
 import { reducedMotion } from '../anim/motion';
 import { sound } from '../audio/sound';
 import { COUNTER_KEYS, COUNTER_LABELS, type Counters, formatTime } from '../core/counters';
+import { nextGift } from '../core/rewards';
+import type { BadgeSpec } from '../render/badge';
+import { BadgePictures } from '../render/badgePictures';
+import { badgeRatio, hangBadge, takeDown } from './badgeImage';
 
 const svg = (d: string, width = 1.7) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -127,7 +132,7 @@ export class Overlay {
   private trap(e: KeyboardEvent) {
     // A radio group is one Tab stop: its checked button.
     const items = [...this.el.querySelectorAll<HTMLElement>(FOCUSABLE)]
-      .filter((n) => n.getClientRects().length > 0 && !n.matches('input[type=radio]:not(:checked)'));
+      .filter((n) => n.getClientRects().length > 0 && n.tabIndex >= 0 && !n.closest('[inert]') && !n.matches('input[type=radio]:not(:checked)'));
     if (!items.length) { e.preventDefault(); return; }
     const first = items[0], last = items[items.length - 1];
     const at = document.activeElement;
@@ -182,6 +187,14 @@ export interface ResultExtra {
   quick?: boolean;
   /** Overrides the main button's wording (the daily and custom levels have no next level). */
   nextLabel?: string;
+  /** The level's badge takes the place of the three medals. Only the chapters' levels have one. */
+  badge?: Omit<BadgeSpec, 'earned'>;
+  /** All the medals there were before this solve, and now: the bar to the next gift. */
+  gift?: {
+    before: number; now: number;
+    /** Opens what those medals won. Called once, when the bar is full, or as soon as the player moves on. */
+    open?(): Promise<void>;
+  };
 }
 
 export type HintTier = 1 | 2 | 3 | 'undo';
@@ -192,6 +205,14 @@ const fmt = (k: (typeof COUNTER_KEYS)[number], v: number) => (k === 'time' ? for
 const HOLD_MS = 400;
 const STAMP_FIRST_MS = 380;
 const STAMP_GAP_MS = 260;
+/** The bar to the next gift: when it starts to fill, and when it has been full for a moment. */
+const FILL_MS = 420;
+const FULL_MS = 1250;
+
+/** What the level's badge can still get, the nearest first. */
+const stillToWin = (m: Record<Medal, boolean>, par: number) =>
+  !m.par ? `At par: ${par} ${par === 1 ? 'move' : 'moves'} or fewer`
+  : !m.flawless ? 'Flawless: at par, with no undo, hint or restart' : '';
 
 /** One small isometric cube of the switch chip; CSS lights the active one. */
 const cube = (x: number, i: 0 | 1) => `<g class="cube c${i}" transform="translate(${x} 0)">
@@ -219,8 +240,16 @@ export class Ui {
   private undoDriven = false;
   private shareText = '';
   private newMedals: Medal[] = [];
+  private readonly pictures: BadgePictures | null;
+  private gift: ResultExtra['gift'] | null = null;
+  private giftTimers: number[] = [];
+  /** A gift being opened, and a button that waits for it. */
+  private opening: Promise<void> | null = null;
+  private leaving = false;
 
-  constructor(private root: HTMLElement, h: UiHandlers) {
+  /** `renderer`: the game's own, which draws the badge on the result card. */
+  constructor(private root: HTMLElement, h: UiHandlers, renderer?: WebGLRenderer) {
+    this.pictures = renderer ? new BadgePictures(renderer) : null;
     // First in the root, so menus and panels always paint over it whatever order main builds them in.
     root.insertAdjacentHTML('afterbegin', `
       <section class="screen title" data-s="title">
@@ -264,9 +293,12 @@ export class Ui {
           <p class="card-note" hidden></p>
           <span class="best-mark">New best</span>
           <div class="card-medals" role="img" hidden></div>
+          <div class="card-badge" role="img" hidden><span class="bdg"></span></div>
+          <p class="card-goal" hidden></p>
           <div class="stats"></div>
           <div class="quiet"></div>
           <div class="card-streak" hidden></div>
+          <div class="card-gift" hidden><i aria-hidden="true"><b></b></i><p></p></div>
           <div class="card-links">
             <button data-a="watch">${icon.play}Watch best route</button>
             <button data-a="share" hidden>${icon.share}Share</button>
@@ -284,7 +316,7 @@ export class Ui {
     for (const c of [
       'tip', 'card', 'stats', 'quiet', 'details', 'num', 'name', 'moves', 'hint-btn', 'undo-btn', 'hint-tier', 'switch-chip',
       'card-title', 'intro', 'intro-n', 'intro-name', 'intro-new', 'banner', 'banner-kicker', 'banner-title', 'badge',
-      'card-note', 'best-mark', 'details-toggle', 'card-medals', 'card-streak',
+      'card-note', 'best-mark', 'details-toggle', 'card-medals', 'card-badge', 'card-goal', 'card-streak', 'card-gift',
     ]) {
       this.el[c] = hud.querySelector(`.${c}`)!;
     }
@@ -330,9 +362,9 @@ export class Ui {
         case 'switch': h.onSwitch(); break;
         case 'restart': this.hideResult(); h.onRestart(); break;
         case 'hint': h.onHint(); break;
-        case 'next': this.hideResult(); h.onNext(); break;
-        case 'replay': this.hideResult(); h.onReplay(); break;
-        case 'watch': this.hideResult(); h.onWatch(); break;
+        case 'next': this.leaveResult(() => h.onNext()); break;
+        case 'replay': this.leaveResult(() => h.onReplay()); break;
+        case 'watch': this.leaveResult(() => h.onWatch()); break;
         case 'share': h.onShare(this.shareText); break;
         case 'details': {
           const open = this.el.details.classList.toggle('hidden') === false;
@@ -482,6 +514,7 @@ export class Ui {
   tip(text: string | null, seconds = 7) {
     clearTimeout(this.tipTimer);
     const el = this.el.tip;
+    if (text) el.style.setProperty('--below', `${this.el.moves.getBoundingClientRect().bottom + 10}px`);
     if (!text) { el.classList.remove('on'); return; }
     // Already showing: a quick re-settle so the change of text reads as new.
     if (el.classList.contains('on') && el.textContent !== text) replay(el, 'swap');
@@ -510,7 +543,7 @@ export class Ui {
 
     this.el['banner-kicker'].textContent = [this.levelLabel, this.levelName].filter(Boolean).join(' · ');
     this.el['banner-title'].textContent = last ? 'Chapter complete' : 'Level complete';
-    const badge = this.el.badge;
+    const badge = this.el.badge; // the small one under the banner
     badge.className = `badge ${atPar ? 'gold' : 'soft'}`;
     badge.textContent = atPar ? 'At par' : `${moves - par} over par`;
 
@@ -526,6 +559,9 @@ export class Ui {
     this.el.next.textContent = extra?.nextLabel ?? (extra?.lastInChapter ? 'Next chapter' : last ? 'Chapters' : 'Next');
 
     this.renderMedals(extra);
+    this.renderBadge(extra);
+    this.gift = extra?.gift ?? null;
+    this.renderGift(this.gift?.before ?? -1);
     const streak = extra?.streak ?? 0;
     this.el['card-streak'].hidden = !streak;
     this.el['card-streak'].textContent = streak === 1 ? 'Day one of a new streak' : streak === 7 ? 'A whole week in a row' : `${streak} days in a row`;
@@ -552,8 +588,8 @@ export class Ui {
 
   private renderMedals(extra?: ResultExtra) {
     const row = this.el['card-medals'];
-    row.hidden = !extra;
-    this.newMedals = extra ? MEDALS.map((m) => m.id).filter((id) => extra.medals[id] && extra.newMedals.includes(id)) : [];
+    row.hidden = !extra || !!this.badgeOf(extra);
+    this.newMedals = extra && !row.hidden ? MEDALS.map((m) => m.id).filter((id) => extra.medals[id] && extra.newMedals.includes(id)) : [];
     if (!extra) return;
     row.innerHTML = MEDALS.map(({ id, name }) => {
       const state = this.newMedals.includes(id) ? 'waiting' : extra.medals[id] ? 'earned' : '';
@@ -561,6 +597,70 @@ export class Ui {
     }).join('');
     const got = MEDALS.filter((m) => extra.medals[m.id]).map((m) => m.name);
     row.setAttribute('aria-label', `Medals: ${got.join(', ') || 'none yet'}`);
+  }
+
+  private badgeOf(extra?: ResultExtra): BadgeSpec | null {
+    return this.pictures && extra?.badge ? { ...extra.badge, earned: extra.medals } : null;
+  }
+
+  /** The level's badge as it is now, and what it can still get. */
+  private renderBadge(extra?: ResultExtra) {
+    const box = this.el['card-badge'], goal = this.el['card-goal'], frame = box.firstElementChild as HTMLElement;
+    const spec = this.badgeOf(extra), m = spec?.earned;
+    takeDown(frame);
+    this.pictures?.free();
+    box.hidden = !spec;
+    const todo = m ? stillToWin(m, this.par) : '';
+    goal.hidden = !todo;
+    goal.textContent = todo;
+    if (!spec || !m) return;
+    const list = (won: boolean) => MEDALS.filter(({ id }) => m[id] === won).map((x) => x.name).join(', ').toLowerCase();
+    box.setAttribute('aria-label', `${spec.levelName} badge. Won: ${list(true)}.${todo ? ` Still to win: ${list(false)}.` : ''}`);
+    box.dataset.rank = spec.rank;
+    frame.style.aspectRatio = badgeRatio(spec);
+    void hangBadge(frame, spec, this.pictures!, frame.clientHeight || 124);
+  }
+
+  /** The bar to the gift after `medals` of them; with `full` it has just been filled. */
+  private renderGift(medals: number, full = false) {
+    const el = this.el['card-gift'], to = medals < 0 ? null : nextGift(medals);
+    el.hidden = !to && !full;
+    if (el.hidden) return;
+    el.querySelector('b')!.style.transform = `scaleX(${full || !to ? 1 : (medals - to.from) / (to.gift.medals - to.from)})`;
+    el.querySelector('p')!.textContent = full || !to ? 'A gift for you'
+      : `${to.left} more ${to.left === 1 ? 'medal' : 'medals'} to ${to.gift.name}`;
+  }
+
+  /** The bar fills up as the card is read; when that wins something, it opens. */
+  private fillGift() {
+    const g = this.gift;
+    if (!g) return;
+    this.giftTimers.push(window.setTimeout(() => this.renderGift(g.now, !!g.open), FILL_MS));
+    if (g.open) this.giftTimers.push(window.setTimeout(() => void this.openGift(), FULL_MS));
+  }
+
+  /** Opens the gift that is waiting, if one is, and goes on when it has been seen. */
+  private openGift(): Promise<void> {
+    const g = this.gift;
+    this.gift = null;
+    if (!g?.open) return this.opening ?? Promise.resolve();
+    this.giftTimers.splice(0).forEach((t) => clearTimeout(t));
+    this.renderGift(g.now, true);
+    return (this.opening = g.open().catch((e) => console.error(e)).then(() => {
+      this.opening = null;
+      this.renderGift(g.now);
+      // Back to the button the player was about to press.
+      if (this.el.card.classList.contains('shown')) this.el.next.focus({ preventScroll: true });
+    }));
+  }
+
+  /** A button that leaves the card. A gift that is still on its way comes first. */
+  private leaveResult(then: () => void) {
+    const go = () => { this.leaving = false; this.hideResult(); then(); };
+    if (this.leaving) return;
+    if (!this.gift?.open && !this.opening) { go(); return; }
+    this.leaving = true;
+    void this.openGift().then(go);
   }
 
   /** New medals land one after another, each with its own note. */
@@ -587,6 +687,7 @@ export class Ui {
   private raiseCard() {
     this.el.card.classList.add('shown');
     this.stampMedals();
+    this.fillGift();
     // Move focus to the primary action for keyboard players, without scrolling anything.
     this.el.next.focus({ preventScroll: true });
   }
@@ -609,6 +710,7 @@ export class Ui {
     clearTimeout(this.bannerTimer);
     this.stampTimers.forEach((t) => clearTimeout(t));
     this.stampTimers = [];
+    this.giftTimers.splice(0).forEach((t) => clearTimeout(t));
   }
 
   hideResult() {
@@ -616,6 +718,8 @@ export class Ui {
     delete this.root.dataset.result;
     this.el.banner.classList.remove('on', 'out');
     this.el.card.classList.remove('shown');
+    // Left by the Back button before the bar was full: what it won is still shown.
+    void this.openGift();
     // A hidden, still-focused Next button would answer a stray Enter during play.
     if (this.el.card.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
   }

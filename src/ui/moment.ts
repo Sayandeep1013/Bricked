@@ -34,6 +34,7 @@ export abstract class Moment implements Overlay {
   private readonly onKey = (e: KeyboardEvent) => {
     // Nothing behind it may react while it plays.
     e.stopPropagation();
+    if (this.key(e)) return;
     if (e.key !== 'Enter' && e.key !== 'Escape' && e.key !== ' ') return;
     e.preventDefault();
     if (!e.repeat) this.hurry();
@@ -54,11 +55,14 @@ export abstract class Moment implements Overlay {
     this.scene.add(this.cover);
     this.el.className = `cer${this.calm ? ' rm' : ''}`;
     this.el.innerHTML = html;
-    this.el.addEventListener('pointerdown', () => this.hurry());
+    this.el.addEventListener('pointerdown', () => this.tap());
   }
 
   /** The first call brings the end of it forward; the next one leaves. */
   abstract hurry(): void;
+  protected tap() { this.hurry(); }
+  /** For one with buttons of its own: true if the key was meant for those. */
+  protected key(_e: KeyboardEvent): boolean { return false; }
   abstract resize(w: number, h: number): void;
   /** Everything as it is at `this.t`; `gone` runs from 0 to 1 as it leaves. */
   protected abstract pose(gone: number): void;

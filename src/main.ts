@@ -28,7 +28,7 @@ import { solve } from './core/solver';
 import { PALETTES, type ThemeName } from './render/palette';
 import { Stage } from './render/scene';
 import { SKINS, TRAILS } from './render/skins';
-import { AchievementsPage } from './ui/achievements';
+import { BadgeBook } from './ui/badgeBook';
 import { Coach, CoachDirector } from './ui/coach';
 import { Editor } from './ui/editor';
 import { Guide, type Topic, topicsFor } from './ui/guide';
@@ -50,6 +50,9 @@ import { Wardrobe } from './ui/wardrobe';
 import { rankOf } from './render/badge';
 import { HOUSE_COUNT, streetFor } from './render/street';
 import { hurryMedals, showMedals } from './ui/ceremony';
+import { showGift } from './ui/gift';
+import { hurryMoment } from './ui/moment';
+import { type Gift, giftsBetween } from './core/rewards';
 import { chapterDone as showChapterDone, playEnding } from './ui/ending';
 import { Home, type HomeInfo, NamePrompt } from './ui/home';
 import { CHAPTER_DONE, fallNote, greeting, resultNote, resultTitle, smallTalk } from './ui/words';
@@ -186,11 +189,12 @@ async function main() {
   let seenAchievements = Object.keys(progress.achievements).length;
 
   /** Unlock whatever was just earned, and say so. `skinsBefore` = openSkins() before the progress changed. */
-  function award(end: AttemptEnd | null, skinsBefore: Set<string>, delay = 0, after: Promise<void> = Promise.resolve()) {
+  function award(end: AttemptEnd | null, skinsBefore: Set<string>, delay = 0, after: Promise<void> = Promise.resolve(), gifts: readonly Gift[] = []) {
     const earned = checkAchievements(progress, end);
     for (const id of earned) progress.achievements[id] = new Date().toISOString();
-    const skins = SKINS.filter((s) => !skinsBefore.has(s.id) && s.unlock(progress));
-    const trails = TRAILS.filter((s) => !skinsBefore.has(s.id) && s.unlock(progress));
+    const opened = (id: string) => gifts.some((g) => g.id === id); // shown as a gift: no toast as well
+    const skins = SKINS.filter((s) => !skinsBefore.has(s.id) && s.unlock(progress) && !opened(s.id));
+    const trails = TRAILS.filter((s) => !skinsBefore.has(s.id) && s.unlock(progress) && !opened(s.id));
     if (!earned.length && !skins.length && !trails.length) return;
     void after.then(() => setTimeout(() => {
       sound.achievement();
@@ -334,7 +338,7 @@ async function main() {
       ui.showResult(moves, par, c, false, null, { medals: got, newMedals: [], nextLabel: 'Back to the editor', ...words(null) });
       return;
     }
-    const skins = openSkins();
+    const skins = openSkins(), medalsBefore = medalCount(progress);
     const crests = CHAPTERS.map((_, k) => wholeChapter(k));
     let had = NO_MEDALS, medals = got, prevBest: number | null = null, chapterDone = false;
     let extra: { share?: string; streak?: number; nextLabel?: string; lastInChapter?: boolean } = {};
@@ -364,24 +368,29 @@ async function main() {
       extra = { nextLabel: 'My levels' };
     }
     addInto(progress.totals, c);
+    const medalsNow = medalCount(progress), gifts = giftsBetween(medalsBefore, medalsNow);
     let cardUp = () => {};
     const shown = new Promise<void>((done) => { cardUp = done; });
     award({
       kind: 'win', ref: t.ref, facts, counters: c, time: c.time, firstMoveFell: game.firstMoveFell, hour: new Date().getHours(),
-    }, skins, AWARD_DELAY_MS, shown);
+    }, skins, isOpening(t) && !had.solved ? 150 : AWARD_DELAY_MS, shown, gifts);
     save();
     clearSession();
     if (t.kind === 'daily') void refreshReminders(settings, progress);
     const newMedals = (['solved', 'par', 'flawless'] as Medal[]).filter((m) => medals[m] && !had[m]);
-    const card = (quick = false) => { cardUp(); ui.showResult(moves, par, c, chapterDone, prevBest, {
+    const card = (quick = false) => { if (!gifts.length) cardUp(); ui.showResult(moves, par, c, chapterDone, prevBest, {
       medals, newMedals: quick ? [] : newMedals, quick, ...extra, ...words(prevBest),
       ...(chapterDone && t.kind === 'chapter' ? { note: CHAPTER_DONE[CHAPTERS[t.chapter].name] } : {}),
+      ...(t.kind === 'chapter' ? {
+        badge: { rank: rankOf(t.index, CHAPTERS[t.chapter].levels.length), levelId: t.ref, levelName: t.def.name, chapter: t.chapter },
+        gift: { before: medalsBefore, now: medalsNow, open: gifts.length ? () => openGifts(gifts).then(cardUp) : undefined },
+      } : {}),
     }); };
     if (t.kind === 'chapter' && newMedals.length) {
       // After the ending there is nothing to press Next for: the menu, with the street finished.
       const next = chapterDone && streetBuilt() ? toMenu : !had.solved && isOpening(t) ? opening(t) : null;
       void celebrate(t, had, medals, crests, chapterDone).catch((e) => console.error(e)).then(() => {
-        if (next) { held.push(cardUp); next(); } else card(true);
+        if (next) { held.push({ gifts, tell: cardUp }); next(); } else card(true);
       });
     } else card();
   }
@@ -390,7 +399,17 @@ async function main() {
 
   /** The first three levels, met for the first time, run into each other: no cards, no menu in between. */
   // News of achievements and skins waits for the menu: in the opening levels it would cover the one line that matters.
-  const held: (() => void)[] = [];
+  const held: { gifts: readonly Gift[]; tell: () => void }[] = [];
+  /** What the medals won, one after another, and worn at once if the player likes. */
+  async function openGifts(gifts: readonly Gift[]) {
+    for (const gift of gifts) {
+      hurryStreet = () => { hurryMoment(); };
+      try {
+        if (!(await showGift({ root, stage, gift, skin: settings.skin }))) continue;
+        changeSettings(gift.kind === 'skin' ? { ...settings, skin: gift.id as SettingsV2['skin'] } : { ...settings, trailStyle: gift.id as SettingsV2['trailStyle'], trail: true });
+      } finally { hurryStreet = null; }
+    }
+  }
   const isOpening = (t: Target) => t.kind === 'chapter' && t.chapter === 0 && t.index < OPENING;
   /** What comes after one of them instead of the result card: the next level, or the menu for the first time. */
   const opening = (t: Target) => () => {
@@ -591,7 +610,13 @@ async function main() {
       line: menuLine,
     });
   }
-  function toMenu() { leaveHud(); refreshMenu(); held.splice(0).forEach((tell) => tell()); offerUpdate(); void offerReminder(); }
+  function toMenu() { leaveHud(); refreshMenu(); void openHeld().then(() => { offerUpdate(); void offerReminder(); }); }
+  /** Every gift first, and only then the news, which would cover them. */
+  async function openHeld() {
+    const all = held.splice(0);
+    await openGifts(all.flatMap((h) => h.gifts)).catch((e) => console.error(e));
+    for (const h of all) h.tell();
+  }
 
   // ---------------------------------------------------------------- reminder and backup (GAME_PLAN §38)
 
@@ -766,7 +791,7 @@ async function main() {
     },
     onShare: (text) => { void share(text); },
     onGuide: openGuide,
-  });
+  }, stage.renderer);
   const menu = new Menu(root, {
     onContinue: () => { const s = loadSession(); open((s && findTarget(s.ref)) ?? frontier()); },
     onPlay: () => open(frontier()),
@@ -780,7 +805,7 @@ async function main() {
     onCreate: toMyLevels,
     onSettings: openSettings,
     onStats: () => stats.show(progress, CHAPTERS.map((c) => ({ name: c.name, levels: c.levels }))),
-    onAchievements: () => { seenAchievements = Object.keys(progress.achievements).length; achievements.show(progress); },
+    onAchievements: () => { seenAchievements = Object.keys(progress.achievements).length; badges.show(progress); },
     onWardrobe: () => wardrobe.show(progress, settings.skin, settings.trail ? settings.trailStyle : null),
     onGuide: openGuide,
   });
@@ -856,7 +881,7 @@ async function main() {
     onClose: () => { if (menu.visible) refreshMenu(); },
   });
   const stats = new StatsPage(root, { onClose: () => stats.hide() });
-  const achievements = new AchievementsPage(root, { onClose: () => { achievements.hide(); if (menu.visible) refreshMenu(); } });
+  const badges = new BadgeBook(root, stage, { onBack: () => { badges.hide(); if (menu.visible) refreshMenu(); } });
   const wardrobe = new Wardrobe(root, {
     onPick: (skin) => changeSettings({ ...settings, skin }),
     onPickTrail: (trailStyle) => changeSettings({ ...settings, trailStyle, trail: true }),

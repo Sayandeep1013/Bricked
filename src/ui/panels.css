@@ -290,18 +290,6 @@ textarea.pn-input { font-size: max(16px, calc(14px * var(--ts))); line-height: 1
 /* ---------- achievements ---------- */
 .pn-total { padding: 0 4px 16px; text-align: center; }
 .pn-total b { display: block; margin-bottom: 10px; font-weight: 300; font-size: calc(26px * var(--ts)); }
-.pn-achs { list-style: none; display: grid; gap: 8px; }
-.pn-ach { display: grid; grid-template-columns: 46px 1fr; gap: 14px; align-items: center; min-height: 74px; padding: 12px 16px 12px 14px; border-radius: var(--radius); box-shadow: inset 0 0 0 1.5px var(--line); }
-.pn-ach.earned { background: var(--card); box-shadow: inset 0 0 0 1.5px var(--edge); }
-.pn-ach > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.pn-ach b { font-weight: 400; font-size: calc(17px * var(--ts)); }
-.pn-ach em { margin-top: 2px; font-style: normal; font-size: calc(12px * var(--ts)); color: var(--ink-faint); }
-.pn-ach-mark { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 20px; color: var(--ink-faint); background: rgb(var(--ink-rgb) / 0.08); }
-.pn-ach-mark svg { width: 20px; height: 20px; }
-.pn-ach.earned .pn-ach-mark { background: var(--gold); color: rgb(var(--stone-ink-rgb)); }
-.pn-ach.earned .pn-ach-mark svg { width: 26px; height: 26px; }
-.pn-ach.secret b { letter-spacing: 0.16em; color: var(--ink-soft); }
-.pn-ach-bar { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; margin-top: 6px; }
 
 /* ---------- wardrobe ---------- */
 .pn-wardrobe .pn-body { display: flex; flex-direction: column; gap: 14px; }
@@ -502,8 +490,45 @@ textarea.pn-input { font-size: max(16px, calc(14px * var(--ts))); line-height: 1
 .hint-tier s.lit { background: var(--accent); }
 
 /* ---------- result card: medals, streak, links ---------- */
-#ui .card { max-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 92px); overflow-y: auto; overscroll-behavior: contain; }
+#ui .card { max-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 92px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .card-medals { display: flex; justify-content: center; gap: 22px; margin: 14px 0 12px; }
+/* The level's badge instead, with a faint crown until that is won, and one line about what comes next. */
+.card-badge { display: flex; justify-content: center; margin: 12px 0 6px; }
+.card-badge[hidden] { display: none; }
+.card-badge .bdg { height: 124px; }
+.card-badge[data-rank='captain'] .bdg { height: 148px; }
+.card-goal { margin: 0 auto 10px; max-width: 30ch; font-size: calc(14px * var(--ts)); line-height: 1.35; color: var(--ink-soft); text-wrap: balance; }
+.card.shown .card-badge { animation: rise 520ms var(--ease-out) 40ms backwards; }
+/* A groove in the stone that fills with brick, as in the wardrobe: the way to the next gift. */
+.card-gift { margin: 2px 0 14px; }
+.card-gift[hidden] { display: none; }
+.card-gift i { display: block; height: 8px; border-radius: var(--r-s); overflow: hidden; background: rgb(var(--ink-rgb) / 0.14); box-shadow: inset 0 2px 0 rgb(var(--ink-rgb) / 0.14), inset 0 0 0 1.5px var(--edge); }
+.card-gift b { display: block; height: 100%; background: var(--brick-top); box-shadow: inset 0 -2px 0 var(--brick-right); transform-origin: left; transition: transform 700ms var(--ease-out); }
+.card-gift p { margin: 6px 0 0; font-size: calc(13px * var(--ts)); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+/* A small phone keeps the buttons in view: the line of small numbers is in Details as well. */
+@media (max-height: 640px) {
+  #ui .card { padding: 16px 20px 14px; }
+  #ui .card:has(.card-badge:not([hidden])) .quiet { display: none; }
+  #ui .card .stats { margin: 4px 0 10px; }
+  #ui .card .details-toggle { margin-bottom: 2px; }
+  .card-goal { margin-bottom: 4px; }
+  .card-gift { margin-bottom: 10px; }
+  .card-badge { margin: 8px 0 4px; }
+  .card-badge .bdg { height: 96px; }
+  .card-badge[data-rank='captain'] .bdg { height: 112px; }
+}
+
+/* A badge's picture (badgeImage.ts). `.bdg-place` is where one goes, `.bdg-crown` what it can still get. */
+.bdg { position: relative; display: block; opacity: 0; transition: opacity 240ms ease; }
+.bdg.on { opacity: 1; }
+.bdg img { display: block; width: 100%; height: 100%; }
+.bdg i { position: absolute; inset: 0; background: var(--ink); -webkit-mask: var(--shape) center / 100% 100% no-repeat; mask: var(--shape) center / 100% 100% no-repeat; }
+.bdg .bdg-place { opacity: 0.4; }
+.bdg .bdg-crown { opacity: 0.5; }
+/* On a rosette's dark pleats ink would be lost. */
+.bdg .on-cloth { background: #F6EBD0; opacity: 0.75; }
+[data-contrast='high'] .bdg i { opacity: 0.85; }
+
 .card-streak { margin: -2px 0 10px; font-size: calc(14px * var(--ts)); color: var(--gold-ink); }
 .card-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 4px; }
 #ui .card-links button {
@@ -534,7 +559,8 @@ textarea.pn-input { font-size: max(16px, calc(14px * var(--ts))); line-height: 1
 .pn-toast.pn-rm.out { animation: fade-out 240ms ease both; }
 .rm .switch-chip, .rm .switch-chip.on:active { transform: translate(-50%, 0); transition: opacity 200ms ease; }
 .rm .hint-tier { transform: none; transition: opacity 200ms ease; }
-.rm .card.shown .card-medals { animation: none; }
+.rm .card.shown .card-medals, .rm .card.shown .card-badge { animation: none; }
+.rm .card-gift b { transition: none; }
 .rm .pn-medal.stamp i { animation: fade-in 240ms ease both; }
 .rm .pn-medal.stamp i::after { animation: none; }
 

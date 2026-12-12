@@ -78,7 +78,7 @@ export class Menu {
           <button class="menu-slab" data-m="create">${glyphs.create}<b>Create</b></button>
         </div>
         <div class="menu-foot">
-          ${small('settings', 'Settings')}${small('stats', 'Stats')}${small('achievements', 'Achievements')}${small('wardrobe', 'Wardrobe')}${small('guide', 'How tiles work')}
+          ${small('settings', 'Settings')}${small('stats', 'Stats')}${small('achievements', 'Badges')}${small('wardrobe', 'Wardrobe')}${small('guide', 'How tiles work')}
         </div>
       </nav>`;
     root.append(this.el);
@@ -154,7 +154,7 @@ export class Menu {
     const badge = q('.menu-badge');
     badge.hidden = s.newAchievements <= 0;
     badge.textContent = s.newAchievements > 9 ? '9+' : String(s.newAchievements);
-    q('[data-m="achievements"]').setAttribute('aria-label', `Achievements${s.newAchievements > 0 ? `, ${s.newAchievements} new` : ''}`);
+    q('[data-m="achievements"]').setAttribute('aria-label', `Badges${s.newAchievements > 0 ? `, ${s.newAchievements} new` : ''}`);
 
     q('.menu-new').hidden = !s.update;
     q('[data-m="settings"]').setAttribute('aria-label', `Settings${s.update ? ', a new version is ready' : ''}`);

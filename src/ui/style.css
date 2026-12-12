@@ -230,7 +230,9 @@ button { font: inherit; color: inherit; }
 
 .tip {
   position: absolute;
-  top: calc(var(--safe-t) + 74px);
+  top: max(calc(var(--safe-t) + 74px), var(--below, 0px)); /* a name on two lines pushes it down */
+  width: max-content;
+  text-wrap: balance;
   left: 50%;
   max-width: min(86vw, 360px);
   padding: 9px 16px;
@@ -407,6 +409,7 @@ button { font: inherit; color: inherit; }
 .best-mark {
   display: none;
   width: max-content;
+  text-wrap: balance;
   margin: 8px auto 0;
   padding: 3px 11px;
   border-radius: 999px;

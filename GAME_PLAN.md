@@ -1262,7 +1262,7 @@ Nothing is ever taken away, nothing is sold, and nothing makes you wait.
 1. The bowl rings, as now. The level softens behind a veil.
 2. **The badge**, in three beats. It drops in and lands with its picture and an empty place for its name. The name is pressed on: cream for *solved*, gold for *at par*, and then
    the thin line inside the edge runs gold too. For *flawless* a plain brass crown comes down and sits on the shield. A replay plays only what is new. About 2.4 s for one step,
-   3 s for all three. All badges live in the **badge book**, with empty places for the ones still to earn.
+   3 s for all three. All badges live in the **badge book**, with empty places for the ones still to earn (it took the place of the achievements page).
 3. **The brick** for your house drops into place (first solve of a level only, 1.2 s).
 4. **The card**: the same badge, the note, and a bar to the next gift ("2 more medals to Chocolate").
 5. If the bar fills: **the gift** opens, the new brick turns in the light, and you can wear it at once.

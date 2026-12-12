@@ -19,13 +19,17 @@ and bring the halves back together. Falls are a soft rewind, never a game over.
 
 ## Screenshots
 
-| Menu | Chapter map | Solved |
+| Menu | Your street | A badge for every level |
 |---|---|---|
-| ![Main menu](docs/screenshots/01-menu.jpg) | ![The Coral chapter map with medals under each level](docs/screenshots/02-map.jpg) | ![Result card with three medals](docs/screenshots/07-level-complete.jpg) |
+| ![Main menu](docs/screenshots/01-menu.jpg) | ![The finished street at dusk: a cottage, a beach house, a greenhouse and a lighthouse](docs/screenshots/13-street.jpg) | ![A flawless badge with its crown](docs/screenshots/15-badge.jpg) |
 
-| Thin Ice | Two Hands | Night theme |
+| Thin Ice | Two Hands | Snowflake |
 |---|---|---|
-| ![The brick lying across glass](docs/screenshots/03-thin-ice.jpg) | ![The brick split into two cubes](docs/screenshots/05-two-hands.jpg) | ![Keystone in the Night theme](docs/screenshots/11-night.jpg) |
+| ![The brick lying across glass](docs/screenshots/03-thin-ice.jpg) | ![The brick split into two cubes](docs/screenshots/05-two-hands.jpg) | ![A frozen pond with the goal in the middle](docs/screenshots/11-night.jpg) |
+
+| Chapter map | Solved | Badge album | Change of Heart |
+|---|---|---|---|
+| ![The Coral chapter map](docs/screenshots/02-map.jpg) | ![Result card with the level's badge and the bar to the next gift](docs/screenshots/07-level-complete.jpg) | ![The badge album](docs/screenshots/14-badges.jpg) | ![The last Mint level](docs/screenshots/12-mint.jpg) |
 
 | Tile guide | Level editor | Wardrobe | Settings |
 |---|---|---|---|
@@ -94,7 +98,8 @@ and bring the halves back together. Falls are a soft rewind, never a game over.
 - **Soft by design.** Procedural shader textures (stone tiles, clay brick, frosted glass, wooden beams, a brass rim), soft warm
   shadows and depth haze; a soft thock on every landing, a ringing goal, and a generative ambient pad.
 - **Reasons to come back.** Every level has its own badge, and it gets better: solved, at par, flawless. Every first solve lays a piece of
-  a house on your street, and the last one of all plays the ending. Then there are 23 achievements, and a daily puzzle with a streak, a
+  a house on your street, and the last one of all plays the ending. Badges and achievements live in the
+  badge album, medals open new bricks and trails, and there is a daily puzzle with a streak, a
   line to share and a reminder if you want one. Close the game mid-level and Continue puts you back on the same move.
 - **Help in steps.** A hint shows the next move, and "Watch best route" plays a shortest solution. Hold undo to rewind.
 - **Dress the brick.** Fifteen skins to earn, each with its own sound, six trails, and four themes: Mustard, Coral, Mint and Night.
@@ -150,7 +155,7 @@ src/render/    orthographic iso camera, three-tone shading, procedural textures,
 src/anim/      frame-rate-independent damping, tweens and springs
 src/audio/     Web Audio synthesis: thocks, chimes, the goal ring, generative ambient pad
 src/app/       level controller (input, swipe diagonals, ghost, undo, hints), platform bridges (haptics, storage)
-src/ui/        menu, chapter map, HUD, pause, settings, stats, achievements, wardrobe, level editor, photo mode, tile guide, coach
+src/ui/        menu, chapter map, HUD, pause, settings, stats, badge album, gifts, wardrobe, the street and the ending, level editor, photo mode, tile guide, coach
 levels/        one JSON file per level, with its par, solution and decoys (Coral, Mint and Night in levels/chapter2/ to chapter4/)
 tools/         the level checker's command line, the icon maker
 tests/         rule truth tables and edge cases, every level solved at par
@@ -173,7 +178,7 @@ solutions (§8), the decision log (§16), Chapter 2 (§26) and the level checker
 
 ## Credits
 
-- Everything (geometry, shaders, textures, sound, music) is generated in code in this repository. No image or audio assets.
+- Everything (geometry, shaders, textures, sound, music) is generated in code in this repository. No image or audio assets. The pictures in `media/` are drawn by the game too.
 - Font: [Outfit](https://fonts.google.com/specimen/Outfit) by Rodrigo Fuenzalida (SIL Open Font License 1.1), bundled for offline play.
 - Rendering: [three.js](https://threejs.org) (MIT). App shell: [Capacitor](https://capacitorjs.com) (MIT).
 - Gameplay from the classic rolling-block puzzle genre; the tile set, rules and all 57 levels are original designs.
