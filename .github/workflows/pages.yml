@@ -1,9 +1,8 @@
 name: Pages
 
 # The web build (GAME_PLAN §27). The repo's Pages source must be "GitHub Actions".
+# Manual only for now: the app comes first, and the website waits until it's wanted.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

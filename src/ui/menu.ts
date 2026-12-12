@@ -12,6 +12,8 @@ export interface MenuState {
   medals: number; totalMedals: number; newAchievements: number;
   /** A newer version of the app is waiting. */
   update: boolean;
+  /** A greeting or a bit of small talk, asked for each time the menu opens or the line is tapped. */
+  line(): string;
 }
 export interface MenuHandlers {
   onContinue(): void; onPlay(): void; onChapters(): void; onDaily(): void; onCreate(): void;
@@ -43,7 +45,7 @@ const glyphs = {
   create: glyph(`<g>${slab(30, 19, 23, 10)}</g><path class="menu-plus" d="M30 13v12M24 19h12"/>`),
 };
 
-type Action = 'start' | 'daily' | 'chapters' | 'create' | 'settings' | 'stats' | 'achievements' | 'wardrobe' | 'guide';
+type Action = 'start' | 'daily' | 'chapters' | 'create' | 'settings' | 'stats' | 'achievements' | 'wardrobe' | 'guide' | 'line';
 
 const small = (a: Action, label: string) =>
   `<button class="btn" data-m="${a}" aria-label="${label}" title="${label}">${icon[a as keyof typeof icon]}${a === 'achievements' ? '<i class="menu-badge" aria-hidden="true" hidden></i>' : a === 'settings' ? '<i class="menu-new" aria-hidden="true" hidden></i>' : ''}</button>`;
@@ -52,6 +54,7 @@ export class Menu {
   private el: HTMLElement;
   private resume = false;
   private shownAt = 0;
+  private nextLine: () => string = () => '';
 
   constructor(root: HTMLElement, h: MenuHandlers) {
     this.el = document.createElement('section');
@@ -61,6 +64,7 @@ export class Menu {
       <header class="menu-head">
         <h1 class="menu-word"><span class="sr">Bricked</span><span aria-hidden="true">BR<svg class="iso-brick" viewBox="0 0 18 31">${slab(9, 5.6, 8.6, 20)}</svg>CKED</span></h1>
         <p class="menu-medals"></p>
+        <button class="menu-line" data-m="line"></button>
       </header>
       <nav class="menu-actions" aria-label="Main menu">
         <button class="menu-primary" data-m="start"><b></b><span></span></button>
@@ -85,6 +89,7 @@ export class Menu {
       achievements: () => h.onAchievements(),
       wardrobe: () => h.onWardrobe(),
       guide: () => h.onGuide(),
+      line: () => this.say(),
     };
     this.el.addEventListener('click', (e) => {
       const a = (e.target as HTMLElement).closest<HTMLElement>('[data-m]')?.dataset.m as Action | undefined;
@@ -104,6 +109,14 @@ export class Menu {
       const i = all.indexOf(document.activeElement as HTMLElement);
       all[(i + step + all.length) % all.length].focus();
     });
+  }
+
+  private say(): void {
+    const el = this.el.querySelector<HTMLElement>('.menu-line')!;
+    el.textContent = this.nextLine();
+    el.classList.remove('swap');
+    void el.offsetWidth; // restarts the fade
+    el.classList.add('swap');
   }
 
   get visible(): boolean {
@@ -139,7 +152,9 @@ export class Menu {
     q('.menu-new').hidden = !s.update;
     q('[data-m="settings"]').setAttribute('aria-label', `Settings${s.update ? ', a new version is ready' : ''}`);
 
+    this.nextLine = s.line;
     if (this.visible) return;
+    this.say();
     this.shownAt = performance.now();
     this.el.classList.remove('hidden');
     q('.menu-primary').focus({ preventScroll: true });

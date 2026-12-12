@@ -313,7 +313,7 @@ export class PhotoMode {
   private async save(blob: Blob): Promise<boolean> {
     if (Capacitor.isNativePlatform()) {
       const r = await sharePictureNative(blob, this.fileName());
-      if (r !== 'failed') this.say(r === 'shared' ? 'Picture shared' : 'Not saved');
+      if (r !== 'failed') this.say(r === 'shared' ? 'Shared. The brick’s good side, too.' : 'Not saved');
       if (r !== 'failed') return r === 'shared';
     }
     const file = new File([blob], this.fileName(), { type: 'image/png' });
@@ -321,7 +321,7 @@ export class PhotoMode {
     if (typeof navigator.share === 'function' && navigator.canShare?.(data)) {
       try {
         await navigator.share(data);
-        this.say('Picture shared');
+        this.say('Shared. The brick’s good side, too.');
         return true;
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') { this.say('Not saved'); return false; }

@@ -1,5 +1,5 @@
 // The update panel (GAME_PLAN §30): what's new, a download bar, and the install, all over the game.
-import { putOff, setResume, updater } from '../app/updates';
+import { canUpdate, putOff, setResume, updater } from '../app/updates';
 import type { Update } from '../core/release';
 import { Overlay } from './hud';
 
@@ -43,6 +43,7 @@ export class UpdatePanel {
       if (b === 'back') this.back();
       else if (b === 'go') void this.go();
     });
+    if (!canUpdate) return; // a browser tab: there is no plugin to listen to
     void updater.addListener('progress', ({ done, total }) => {
       if (this.step === 'download') this.bar(done, total > 0 ? total : this.u?.size ?? 0);
     });

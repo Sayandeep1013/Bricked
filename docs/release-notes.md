@@ -1,0 +1,5 @@
+- Bricked now updates itself. This is the last version you install by hand.
+- The brick has found its voice: greetings, true brick facts and kinder words after a fall.
+- The result card notices how you played.
+- Stats now come in other words too, such as cups of tea.
+- Every level has a line of its own.

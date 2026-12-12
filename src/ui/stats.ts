@@ -2,6 +2,7 @@
 import type { ProgressV2 } from '../app/store';
 import { COUNTER_KEYS, COUNTER_LABELS } from '../core/counters';
 import { MEDALS, Overlay, esc, icon, pageHtml } from './hud';
+import { inOtherWords } from './words';
 
 const count = (n: number) => n.toLocaleString('en');
 
@@ -42,12 +43,15 @@ export class StatsPage {
       return `<div class="pn-row pn-stack"><b class="pn-sub">${esc(c.name)}</b>${bars}</div>`;
     }).join('');
 
+    const words = inOtherWords({ rolls: p.totals.rolls ?? 0, falls: p.totals.falls ?? 0, time: p.totals.time ?? 0, undos: p.totals.undos ?? 0 });
+
     const body = this.ov.q('.pn-body');
     body.innerHTML = `
       <div class="pn-figs">
         ${big(`${solved}<s>/${all.length}</s>`, 'levels solved')}
         ${big(played(p.totals.time ?? 0), 'played')}
       </div>
+      ${words.length ? `<section class="pn-group"><h3>In other words</h3><div class="pn-card pn-words">${words.map((w) => `<p>${w}</p>`).join('')}</div></section>` : ''}
       <section class="pn-group"><h3>Medals</h3><div class="pn-card">${chapterRows}</div></section>
       <section class="pn-group"><h3>Daily</h3><div class="pn-figs three">
         ${big(count(p.daily.streak), 'streak now')}${big(count(p.daily.best), 'best streak')}${big(count(dailies), 'dailies solved')}

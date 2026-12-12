@@ -1,6 +1,7 @@
 // The pause sheet (GAME_PLAN §18): a bottom sheet from the HUD's ⋯ button, Escape or Android back.
 // It hides itself before any action, so whatever main opens next never sits under it.
 import { Overlay, icon } from './hud';
+import { smallTalk } from './words';
 
 export interface PauseHandlers {
   onResume(): void;
@@ -32,7 +33,7 @@ export class PauseSheet {
       <div class="pn-scrim" data-p="resume"></div>
       <div class="pn-sheet">
         <i class="pn-grab" aria-hidden="true"></i>
-        <header><small>Paused</small><h2></h2></header>
+        <header><small>Paused</small><h2></h2><p class="pn-aside"></p></header>
         <div class="pn-menu">
           <button class="pn-btn strong wide" data-p="resume">${icon.play}Resume</button>
           <div class="pn-tiles">
@@ -72,6 +73,7 @@ export class PauseSheet {
   /** `confirmLeave` makes Leave ask first; `ask` opens straight on that question (the HUD's back arrow). */
   show(title: string, opts: { confirmLeave?: boolean; ask?: boolean } = {}) {
     this.ov.q('h2').textContent = title;
+    this.ov.q('.pn-aside').textContent = smallTalk();
     this.confirm = opts.confirmLeave ?? false;
     this.ask(opts.ask ?? false);
     this.ov.show();

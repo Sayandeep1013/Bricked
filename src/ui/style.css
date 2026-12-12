@@ -407,6 +407,7 @@ button { font: inherit; color: inherit; }
 .card.shown .quiet { animation-delay: 110ms; }
 .card.shown .actions { animation-delay: 170ms; }
 .card h2 { margin: 0; font-weight: 400; font-size: calc(23px * var(--ts)); letter-spacing: 0.1em; }
+.card-note { margin: 6px auto 0; max-width: 300px; font-size: calc(14.5px * var(--ts)); line-height: 1.4; color: var(--ink-soft); text-wrap: balance; }
 .best-mark {
   display: none;
   width: max-content;

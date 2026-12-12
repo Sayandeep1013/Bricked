@@ -129,7 +129,7 @@ const BODY = `
       <p class="pn-msg" data-m="reset" role="status"></p>
     </div>`)}
   ${group('About', `
-    <div class="pn-row">${lab('Bricked', 'Made with calm')}<span class="pn-value" data-v="version"></span></div>
+    <div class="pn-row">${lab('Bricked', 'Made with calm, and one very patient brick')}<span class="pn-value" data-v="version"></span></div>
     ${canUpdate ? `<div class="pn-row pn-stack">
       <div class="pn-line">${lab('Updates', 'New versions install right here, over this one')}
         <button class="pn-btn" data-p="update">Check now</button></div>
@@ -266,7 +266,7 @@ export class SettingsPage {
     this.say('update', 'Checking…');
     const r = await this.h.onCheckUpdate();
     b.disabled = false;
-    this.say('update', r === 'new' ? 'A new version is ready.' : r === 'current' ? 'You have the newest version.' : 'Couldn’t check. Are you online?', r === 'offline');
+    this.say('update', r === 'new' ? 'A new version is ready.' : r === 'current' ? 'You have the newest version, fresh from the kiln.' : 'Couldn’t check. Are you online?', r === 'offline');
   }
 
   /** The pasted code; messengers like to wrap long lines, so whitespace is dropped. */

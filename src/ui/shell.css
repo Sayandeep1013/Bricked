@@ -56,6 +56,27 @@
   font-variant-numeric: tabular-nums;
 }
 .menu-medals b { font-weight: 600; color: var(--ink); }
+/* Always room for two lines, so a longer one never pushes the menu around. */
+.menu-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 330px);
+  min-height: 48px;
+  margin: 8px auto 0;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: calc(14.5px * var(--ts));
+  line-height: 1.4;
+  text-wrap: balance;
+  cursor: pointer;
+}
+.menu-line.swap { animation: menu-say 420ms ease backwards; }
+.menu.rm .menu-line.swap { animation: none; }
+@keyframes menu-say { from { opacity: 0; } }
 .menu-pips { display: inline-flex; gap: 2px; }
 .menu-pips i { width: 12px; height: 7px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--medal-solved); }
 .menu-pips i:nth-child(2) { background: var(--medal-par); }
@@ -192,7 +213,7 @@
   .menu-actions { gap: 12px; }
   .menu-primary { min-height: 54px; line-height: 30px; }
   .menu-slab { min-height: 52px; justify-content: center; }
-  .menu-glyph { display: none; }
+  .menu-glyph, .menu-line { display: none; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .menu { flex-direction: row; justify-content: space-evenly; padding-top: var(--safe-t); }
@@ -300,6 +321,7 @@
 /* Where the path begins: the chapter's name, set on the ground in front of the first stone. */
 .map-start { margin: 0; text-align: center; }
 .map-start small { display: block; font-size: calc(12px * var(--ts)); letter-spacing: 0.28em; padding-left: 0.28em; text-transform: uppercase; color: var(--ink-soft); }
+.map-start span { display: block; margin: 8px auto 0; max-width: 280px; font-size: calc(14px * var(--ts)); line-height: 1.4; color: var(--ink-soft); text-wrap: balance; }
 .map-start b { display: block; margin-top: 2px; font-weight: 300; font-size: calc(36px * var(--ts)); letter-spacing: 0.14em; padding-left: 0.14em; }
 
 /* A stone's box is the touch target; the art, medals and name overflow it. */

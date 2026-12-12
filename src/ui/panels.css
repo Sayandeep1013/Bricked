@@ -222,6 +222,10 @@ textarea.pn-input { font-size: max(16px, calc(14px * var(--ts))); line-height: 1
 .pn-sheet button { touch-action: none !important; }
 .pn-grab { display: block; width: 40px; height: 4px; margin: 2px auto 10px; border-radius: 4px; background: rgb(var(--ink-rgb) / 0.28); }
 .pn-sheet header { text-align: center; margin-bottom: 14px; }
+.pn .pn-aside { margin: 8px auto 0; max-width: 300px; min-height: 2.8em; font-size: calc(14px * var(--ts)); line-height: 1.4; color: var(--ink-soft); text-wrap: balance; }
+@media (max-height: 500px) { .pn .pn-aside { display: none; } }
+.pn-words p { margin: 0; padding: 12px 0; font-size: calc(15px * var(--ts)); line-height: 1.45; }
+.pn-words p + p { border-top: 1px solid var(--line); }
 .pn-sheet h2 { font-weight: 400; font-size: calc(21px * var(--ts)); letter-spacing: 0.06em; overflow-wrap: anywhere; }
 .pn-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .pn-tile {
@@ -547,8 +551,8 @@ textarea.pn-input { font-size: max(16px, calc(14px * var(--ts))); line-height: 1
 .pn-notes li { position: relative; padding: 4px 0 4px 18px; }
 .pn-notes li::before { content: ''; position: absolute; left: 2px; top: 0.85em; width: 7px; height: 7px; background: var(--accent); transform: rotate(45deg) scale(0.8); }
 .pn-say { max-width: 36ch; margin: 0 auto 16px !important; text-align: center; font-size: calc(15px * var(--ts)); line-height: 1.45; color: var(--ink-soft); text-wrap: balance; font-variant-numeric: tabular-nums; }
-.pn-bar { height: 10px; margin: 0 0 18px; border-radius: 5px; overflow: hidden; background: rgb(var(--ink-rgb) / 0.14); }
-.pn-bar i { display: block; height: 100%; border-radius: 5px; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform 120ms linear; }
-.pn-bar.busy i { transform: none !important; animation: pn-busy 1.4s ease-in-out infinite; }
+.pn-update .pn-bar { height: 10px; margin: 0 0 18px; border-radius: 5px; overflow: hidden; background: rgb(var(--ink-rgb) / 0.14); }
+.pn-update .pn-bar i { display: block; height: 100%; border-radius: 5px; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform 120ms linear; }
+.pn-update .pn-bar.busy i { transform: none !important; animation: pn-busy 1.4s ease-in-out infinite; }
 .pn-rm .pn-bar.busy i { animation: none; }
 @keyframes pn-busy { 50% { opacity: 0.45; } }

@@ -1,6 +1,7 @@
 {
   "id": "C04",
   "name": "Low Tide",
+  "caption": "The sand won’t be there when you turn around.",
   "map": [
     "Sccc#..",
     "#.cc###",

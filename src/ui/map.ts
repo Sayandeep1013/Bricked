@@ -5,6 +5,7 @@ import { reducedMotion } from '../anim/motion';
 import { sound } from '../audio/sound';
 import type { ThemeName } from '../render/palette';
 import './shell.css';
+import { CHAPTER_LINES } from './words';
 
 export interface StoneInfo {
   id: string; index: number; name: string;
@@ -163,7 +164,7 @@ export class ChapterMap {
             <svg class="map-ground" width="360" height="${height}" viewBox="-180 0 360 ${height}" aria-hidden="true">${this.ground(c, k)}</svg>
             ${c.stones.map((s, i) => this.stoneHtml(c, k, s, i)).join('')}
           </div>
-          <p class="map-start"><small>Chapter ${k + 1}</small><b>${esc(c.name)}</b></p>
+          <p class="map-start"><small>Chapter ${k + 1}</small><b>${esc(c.name)}</b>${CHAPTER_LINES[c.name] ? `<span>${esc(CHAPTER_LINES[c.name])}</span>` : ''}</p>
         </div>
         ${c.locked ? `<p class="map-lock">${LOCK}<span>${esc(c.locked)}</span></p>` : ''}
       </section>`;

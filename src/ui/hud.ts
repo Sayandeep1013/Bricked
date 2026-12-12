@@ -175,6 +175,9 @@ export interface ResultExtra {
   streak?: number;
   /** This is the chapter's last level and another chapter follows. */
   lastInChapter?: boolean;
+  /** How it went, in a few friendly words (words.ts). */
+  title?: string;
+  note?: string;
   /** Overrides the main button's wording (the daily and custom levels have no next level). */
   nextLabel?: string;
 }
@@ -256,6 +259,7 @@ export class Ui {
         </div>
         <div class="card" role="dialog" aria-live="polite" aria-label="Result">
           <h2 class="card-title">Solved</h2>
+          <p class="card-note" hidden></p>
           <span class="best-mark">New best</span>
           <div class="card-medals" role="img" hidden></div>
           <div class="stats"></div>
@@ -278,7 +282,7 @@ export class Ui {
     for (const c of [
       'tip', 'card', 'stats', 'quiet', 'details', 'num', 'name', 'moves', 'hint-btn', 'undo-btn', 'hint-tier', 'switch-chip',
       'card-title', 'intro', 'intro-n', 'intro-name', 'intro-new', 'banner', 'banner-kicker', 'banner-title', 'badge',
-      'best-mark', 'details-toggle', 'card-medals', 'card-streak',
+      'card-note', 'best-mark', 'details-toggle', 'card-medals', 'card-streak',
     ]) {
       this.el[c] = hud.querySelector(`.${c}`)!;
     }
@@ -508,7 +512,9 @@ export class Ui {
     badge.className = `badge ${atPar ? 'gold' : 'soft'}`;
     badge.textContent = atPar ? 'At par' : `${moves - par} over par`;
 
-    this.el['card-title'].textContent = last ? 'Chapter complete' : 'Solved';
+    this.el['card-title'].textContent = last ? 'Chapter complete' : extra?.title ?? 'Solved';
+    this.el['card-note'].hidden = !extra?.note;
+    this.el['card-note'].textContent = extra?.note ?? '';
     this.el['best-mark'].classList.toggle('on', typeof prevBest === 'number' && moves < prevBest);
     this.el.stats.innerHTML = `${moves} ${moves === 1 ? 'move' : 'moves'} · par ${par}${atPar ? ' <i class="par-dot" title="at par"></i>' : ''}`;
     this.el.quiet.textContent = `falls ${c.falls} · undos ${c.undos} · hints ${c.hints} · ${formatTime(c.time)}`;
@@ -520,7 +526,7 @@ export class Ui {
     this.renderMedals(extra);
     const streak = extra?.streak ?? 0;
     this.el['card-streak'].hidden = !streak;
-    this.el['card-streak'].textContent = streak === 1 ? 'Streak started: 1 day' : `${streak} days in a row`;
+    this.el['card-streak'].textContent = streak === 1 ? 'Day one of a new streak' : streak === 7 ? 'A whole week in a row' : `${streak} days in a row`;
     this.shareText = extra?.share ?? '';
     this.el.share.hidden = !this.shareText;
 

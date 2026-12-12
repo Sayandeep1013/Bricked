@@ -45,6 +45,7 @@ import { StatsPage } from './ui/stats';
 import { Toasts } from './ui/toast';
 import { UpdatePanel } from './ui/update';
 import { Wardrobe } from './ui/wardrobe';
+import { CHAPTER_DONE, fallNote, greeting, resultNote, resultTitle, smallTalk } from './ui/words';
 
 CHAPTERS.forEach((c) => c.levels.forEach(parseLevel)); // fail fast on a broken level
 
@@ -62,6 +63,16 @@ const SEEN_KEY = 'bricked.topics';
 const seenTopics = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]')); } catch { return new Set(); } };
 const markSeen = (t: Topic[]) => { const s = seenTopics(); t.forEach((x) => s.add(x)); try { localStorage.setItem(SEEN_KEY, JSON.stringify([...s])); } catch { /* private mode */ } };
 const newTileLabel = (id: string) => { const t = topicsFor(id); return t.length ? TOPICS[t[t.length - 1]].title : undefined; };
+
+/** Whole days since the app was last opened (0 on the very first visit); notes today as the new last one. */
+function daysSinceLastVisit(): number {
+  const KEY = 'bricked.visit';
+  try {
+    const before = Number(localStorage.getItem(KEY)) || Date.now();
+    localStorage.setItem(KEY, String(Date.now()));
+    return Math.max(0, Math.floor((Date.now() - before) / 86_400_000));
+  } catch { return 0; } // private mode
+}
 
 /** Something to play. `ref` names it in saves: 'L07', 'daily:2026-12-12', 'custom:<id>'. */
 interface Target {
@@ -156,7 +167,7 @@ async function main() {
         const a = ACHIEVEMENTS.find((x) => x.id === id);
         if (a) toasts.push({ title: a.title, text: a.blurb });
       }
-      for (const s of skins) toasts.push({ title: `New skin: ${s.name}`, text: 'Try it on in the Wardrobe' });
+      for (const s of skins) toasts.push({ title: `New skin: ${s.name}`, text: `${s.blurb} It’s in the Wardrobe.` });
     }, delay);
   }
 
@@ -242,13 +253,14 @@ async function main() {
     sound.startMelody(t.ref);
     let lastNote = resume?.moves.length ?? 0;
     hintReady = false;
+    let falls = resume?.counters.falls ?? 0;
     game = new Game(stage, t.def, {
       onWin: (c, moves) => finish(t, c, moves),
       onMoves: (m) => ui.setMoves(m),
       onHintAvailable: (on) => { hintReady = on; syncHint(); },
       onStuck: (on) => ui.setStuck(on),
       onTip: (text) => ui.tip(text),
-      onEvent: (e) => { director.event(e); if (e.t === 'fall') director.fell(); },
+      onEvent: (e) => { director.event(e); if (e.t === 'fall') { director.fell(); cheerUp(++falls); } },
       onCommit: (s) => { if (t.kind !== 'test') keepSession(s); },
       onSplit: (a) => ui.setSplit(a),
       onHintTier: (tier) => ui.setHintTier(tier),
@@ -262,14 +274,27 @@ async function main() {
     if (HOOKS) Object.assign(window, { __bricked: game.debug(), __game: game });
   }
 
+  /** A kind word after some falls, once the rewind has played out and if nothing else is being said. */
+  function cheerUp(falls: number) {
+    const g = game;
+    setTimeout(() => {
+      const text = fallNote(falls, hintReady);
+      if (text && game === g && game.enabled && ui.screen === 'hud' && !ui.resultUp) ui.tip(text, 5);
+    }, 1300);
+  }
+
   /** The level is solved: medals, records, streak and achievements, then the result card. */
   function finish(t: Target, c: Counters, moves: number) {
     game.enabled = false; // the card is up: keys and swipes must not reach the finished level
     const par = t.def.par;
     const facts: AttemptFacts = { ...game.attempt(), moves };
     const got = medalsFor(facts);
+    const words = (best: number | null) => {
+      const o = { moves, par, falls: c.falls, undos: c.undos, hints: c.hints, flawless: got.flawless, watched: facts.watched, prevBest: best };
+      return { title: resultTitle(o), note: resultNote(o) };
+    };
     if (t.kind === 'test') {
-      ui.showResult(moves, par, c, false, null, { medals: got, newMedals: [], nextLabel: 'Back to the editor' });
+      ui.showResult(moves, par, c, false, null, { medals: got, newMedals: [], nextLabel: 'Back to the editor', ...words(null) });
       return;
     }
     const skins = openSkins();
@@ -307,7 +332,10 @@ async function main() {
     save();
     clearSession();
     const newMedals = (['solved', 'par', 'flawless'] as Medal[]).filter((m) => medals[m] && !had[m]);
-    ui.showResult(moves, par, c, chapterDone, prevBest, { medals, newMedals, ...extra });
+    ui.showResult(moves, par, c, chapterDone, prevBest, {
+      medals, newMedals, ...extra, ...words(prevBest),
+      ...(chapterDone && t.kind === 'chapter' ? { note: CHAPTER_DONE[CHAPTERS[t.chapter].name] } : {}),
+    });
   }
 
   /** Load a level and hand it to the player: any new-tile cards, the intro title, then play. */
@@ -371,6 +399,17 @@ async function main() {
     if (ui.screen === 'hud' && !ui.resultUp && !guide.isOpen && !photo.active) game.enabled = true;
   }
 
+  /** Greets once per visit, then makes small talk. */
+  let greeted = false;
+  const daysAway = daysSinceLastVisit();
+  function menuLine(): string {
+    if (greeted) return smallTalk();
+    greeted = true;
+    return greeting({
+      solved: Object.keys(progress.levels).length, medals: medalCount(progress), totalMedals: CHAPTERS.reduce((n, c) => n + c.levels.length * 3, 0),
+      streak: currentStreak(progress.daily), hour: new Date().getHours(), daysAway,
+    });
+  }
   function refreshMenu() {
     const s = loadSession();
     const t = s?.moves ? findTarget(s.ref) : null;
@@ -383,6 +422,7 @@ async function main() {
       totalMedals: CHAPTERS.reduce((n, c) => n + c.levels.length * 3, 0),
       newAchievements: Math.max(0, Object.keys(progress.achievements).length - seenAchievements),
       update: waiting !== null,
+      line: menuLine,
     });
   }
   function toMenu() { leaveHud(); refreshMenu(); offerUpdate(); }

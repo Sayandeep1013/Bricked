@@ -667,6 +667,9 @@ and animated in the order the rules applied it.
 | 2026-12-12 | Every level must pass the checker (§29). When one fails, the level changes, never the limit. L04–L07, L09, L11, L14 and L15 were reworked for it. | Owner: "make each level go through the checker so that it passes properly". |
 | 2026-12-12 | With the on-screen pad on a portrait screen, the board lifts just clear of the buttons. | Browser check: the pad hid the goal on a small phone. |
 | 2026-12-12 | In the app, photos and texts go through Android's share sheet, and shared level links point at the web version. | A WebView has no `navigator.share` and ignores downloads. |
+| 2026-12-12 | The app updates itself from GitHub releases (§30). | Owner's request: never leave the app to update. |
+| 2026-12-12 | A warm, dry voice for greetings, results, pauses and stats (§31). | Owner's request: livelier, with a human touch. |
+| 2026-12-12 | The website is built only by hand. | Owner's choice: the app comes first. |
 
 ---
 
@@ -1183,3 +1186,14 @@ The Android app updates itself: the player never visits a website or a file mana
 - **Google Play** doesn't allow apps that update themselves. A Play build must drop the plugin and its permissions.
 - Code: `src/core/release.ts` (pure, tested), `src/app/updates.ts`, `src/ui/update.ts`, `UpdaterPlugin.java`, `UpdateReceiver.java`.
   `?update-test` in a dev build fakes a release.
+
+## 31. The voice
+
+Small talk lives in `src/ui/words.ts` so it keeps one voice: warm, a little dry, never pushy, never mean about a mistake.
+
+- **Where:** a line under the title (tap it for another), the pause sheet, the result card's title and note, the chapter's
+  line on the map, now and then after a few falls, and "In other words" in Stats.
+- **Where not:** rules, tile cards, errors and anything the player must act on stay plain and exact.
+- **True:** every fact is checked. Notes about a win only say what happened: Flawless allows falls (§22), so a bumpy
+  flawless win is never told it had none.
+- **Short:** 80 characters at most, so two lines on a 320 px phone. No exclamation marks. The same line never comes up twice running.

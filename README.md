@@ -113,6 +113,10 @@ and bring the halves back together. Falls are a soft rewind, never a game over.
 Progress, stats and settings stay on the phone. The APK is built by GitHub Actions from this repository.
 Nothing native is built locally.
 
+**Updates happen inside the app.** When a new version is out, Bricked tells you on the main menu (or tap Settings › About ›
+Check now), downloads it, checks its signature and installs it over the old one. Android asks once to allow this, and the app
+closes for a moment while it is replaced. Your progress stays. Versions before 0.3.0 can't do this yet, so install this one by hand.
+
 ## Building from source
 
 Node 22.
@@ -159,6 +163,7 @@ solutions (§8), the decision log (§16), Chapter 2 (§26) and the level checker
 | | |
 |---|---|
 | v0.1.0 | Chapter 1 (15 levels), glass, soft and firm plates, bridges, split and rejoin, soft rewind and Classic mode, hints and the stuck nudge, tile guide and coach, counters and stats, the "Level complete" moment |
+| v0.3.0 | Updates from inside the app, and livelier words all over: greetings, true brick facts, and a result card that notices how you played |
 | v0.2.0 | Chapter 2 "Coral" (12 levels, sandstone and ice), main menu and chapter maps, medals, achievements, daily puzzle, skins and themes, level editor with share codes, photo mode, full settings, the web version, and the level checker |
 | Next | Playtest feedback on both chapters |
 
