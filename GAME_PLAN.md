@@ -29,7 +29,7 @@ Rules for whoever continues:
 
 ## 1. Origin & context
 
-- **Gameplay source:** an Instagram reel (@me1oan, Oct 2026, caption tags #bloxorz #coolmathgames) showing the classic
+- **Gameplay source:** an Instagram reel (Oct 2026) of a classic browser puzzle, showing the
   **rolling-block puzzle**: a 1×1×2 block tips end over end across a floating tile grid and must drop upright into a square hole.
   (Identified from the reel's caption and comments; the video itself couldn't be fetched. The owner confirmed the direction.)
   This is a well-known puzzle *genre*. We use the genre's core mechanic only. **We do not copy any specific game's
@@ -636,7 +636,7 @@ and animated in the order the rules applied it.
 2. **Repo:** **new GitHub repo, public** (free Actions minutes, like Seamline), or private.
 3. **Monetisation:** **free, no ads** for v1, decide later (Seamline §12 options).
 4. **Level unlocking:** **in order, with the next two always open**, or all open.
-5. **Chapter 2 tile:** **Crumbling sandstone** (holds you once, falls away after you leave) / portal pair / ice (slides until it leaves the ice) / one-way arrows. Owner to choose.
+5. **Chapter 2 tiles:** decided: **crumbling sandstone and ice, both** (owner, 2026-12-12). See §26.
 
 ---
 
@@ -824,8 +824,24 @@ Settings are stored under `bricked.settings` (versioned and migrated; unknown ke
   level. Codes are validated with `parseLevel` and the solver before play.
 
 ## 26. Chapter 2 "Coral" (design-first)
-- One new tile, chosen by the owner (§15 open decision 5), introduced gently and then combined with chapter 1 tiles.
-- 10 levels, designed in the level lab with the solver. Each one gets a written teaching point, an intended solution, par,
+- **Two new tiles** (the owner picked both). Each is introduced alone, then they are combined with each other and with chapter 1
+  tiles.
+- **Crumbling sandstone** `c`: holds like floor. At the end of a move, every sandstone cell the moving piece *occupied
+  before the move and no longer occupies* crumbles and becomes empty for the rest of the attempt. Undo, restart and a fall's
+  rewind restore it (E15 holds: a fall changes nothing). A piece standing still on sandstone (the idle cube) does not crumble it.
+  State: one bit per sandstone cell, like beams.
+- **Ice** `i`: after a roll or step lands, if **every** cell under the piece is ice, the piece **slides** one cell further in the
+  same direction, keeping its orientation, and repeats while that stays true. It stops on the first position with any
+  non-ice cell, then the normal checks run there in order:
+  1. support (a void or open slot means a fall)
+  2. glass crack
+  3. plates
+  4. win or split
+  
+  Cells passed over while sliding do not fire plates (they are ice). A sliding cube stops before the other cube (no rejoin
+  mid-slide; rejoin is checked where it stops). Sandstone left behind during a slide crumbles at the end of the move.
+  Events: `slide { from, to, dir }`, one per cell, and `crumble { at }`.
+- **12 levels** (C01–C12: about 5 for sandstone, about 5 for ice, 2 combined finales), designed in the level lab with the solver. Each one gets a written teaching point, an intended solution, par,
   the shortest-solution count and decoys, and is added to §8's format before any code.
 - Coral palette: warm coral ground, sand tiles, teal accents and a pale-gold goal rim.
 

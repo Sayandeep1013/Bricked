@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bricked background mustard (also capacitor.config.ts backgroundColor). -->
+    <color name="bricked_mustard">#E3DC4E</color>
+</resources>
