@@ -116,7 +116,7 @@ Nothing native is built locally.
 
 **Updates happen inside the app.** When a new version is out, Bricked tells you on the main menu (or tap Settings › About ›
 Check now), downloads the new files, checks that they are signed with its own key, and reloads. No switches, no installer, and your progress
-stays. Versions before 0.3.1 can't do this yet, so install this one by hand. A rare bigger change may need a new APK.
+stays. A rare bigger change needs a new APK, and 0.4.0 is one: install it once by hand, over the version you have.
 
 ## Building from source
 
@@ -164,11 +164,12 @@ solutions (§8), the decision log (§16), Chapter 2 (§26) and the level checker
 | | |
 |---|---|
 | v0.1.0 | Chapter 1 (15 levels), glass, soft and firm plates, bridges, split and rejoin, soft rewind and Classic mode, hints and the stuck nudge, tile guide and coach, counters and stats, the "Level complete" moment |
+| v0.4.0 | Chapters 3 "Mint" and 4 "Night" (30 levels), a street that grows with every solve, a badge for every level and the badge album, the ending, a gentler first two minutes, a tune per chapter, six more skins and five trails, buttons that sink, a daily reminder, and progress kept by Android's backup |
 | v0.3.2 | One more brick fact, and the first update delivered inside the app |
 | v0.3.1 | Updates load inside the app in seconds, with nothing to install |
 | v0.3.0 | Updates from inside the app, and livelier words all over: greetings, true brick facts, and a result card that notices how you played |
 | v0.2.0 | Chapter 2 "Coral" (12 levels, sandstone and ice), main menu and chapter maps, medals, achievements, daily puzzle, skins and themes, level editor with share codes, photo mode, full settings, the web version, and the level checker |
-| Next | Playtest feedback on both chapters |
+| Next | Feedback from friends who play it |
 
 ## Credits
 

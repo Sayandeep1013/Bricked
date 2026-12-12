@@ -358,21 +358,21 @@ export class Fx {
               vec3 c = h3 > 0.5 ? uColor : uColor2;
               if (uStyle < 1.5) {
                 q = turn(q, h3 * 6.2832);
-                float w = 0.05 + 0.018 * h2;
+                float w = 0.085 + 0.03 * h2;
                 m = 0.92 * (1.0 - smoothstep(-px, px, box(q, vec2(w, w * 0.86) * on)));
                 c *= q.x + q.y > 0.0 ? 1.0 : 0.86;
               } else if (uStyle < 2.5) {
                 vec2 u = abs(q);
-                float w = (0.045 + 0.04 * h2) * on, o = max(max(u.x, u.y), (u.x + u.y) * 0.7071);
+                float w = (0.075 + 0.055 * h2) * on, o = max(max(u.x, u.y), (u.x + u.y) * 0.7071);
                 float shine = 1.0 - smoothstep(-px, px, box(q - vec2(-0.3, 0.3) * w, vec2(w * 0.2)));
-                m = max(1.0 - smoothstep(0.009 - px, 0.009 + px, abs(o - w)), 0.2 * (1.0 - smoothstep(w - px, w + px, o)));
+                m = max(1.0 - smoothstep(0.014 - px, 0.014 + px, abs(o - w)), 0.2 * (1.0 - smoothstep(w - px, w + px, o)));
                 c = mix(uColor, uColor2, shine);
                 m = 0.8 * max(m, shine);
               } else {
                 float big = step(0.74, h);
-                vec2 u = abs(q) / (0.1 * on + 1e-4);
+                vec2 u = abs(q) / (0.18 * on + 1e-4);
                 float star = 1.0 - smoothstep(0.85, 1.0, sqrt(u.x) + sqrt(u.y));
-                float bit = 1.0 - smoothstep(-px, px, box(turn(q, 0.785), vec2(0.013 + 0.01 * h2) * on));
+                float bit = 1.0 - smoothstep(-px, px, box(turn(q, 0.785), vec2(0.024 + 0.014 * h2) * on));
                 m = mix(bit, star, big) * (0.75 + 0.25 * sin(uAge * 2.2 + h * 40.0));
               }
               col = mix(col, c, step(0.01, m));
@@ -389,15 +389,15 @@ export class Fx {
             float edge = box(p, b);
             float inner = smoothstep(-0.3, -0.1, edge);
             float groove = smoothstep(0.0, 0.016, abs(p.y + b.y - (b.y * 0.5) * floor((p.y + b.y) / (b.y * 0.5) + 0.5)));
-            a = m * mix(0.2, 0.62, inner) * mix(0.82, 1.0, groove);
+            a = m * mix(0.3, 0.8, inner) * mix(0.82, 1.0, groove);
             // The shine goes as it dries.
             float wet = 1.0 - smoothstep(1.2, 4.0, uAge);
             float s = p.x + p.y * 0.8 + 0.1;
             col = mix(col, vec3(1.0), 0.5 * wet * (1.0 - smoothstep(0.03, 0.03 + px, abs(s))) );
           } else {
             // A star where it landed, and shrinking tiles of light back to where it was.
-            vec2 u = abs(vP) / 0.2;
-            a = 0.75 * (1.0 - smoothstep(0.85, 1.0, sqrt(u.x) + sqrt(u.y)));
+            vec2 u = abs(vP) / 0.32;
+            a = 0.9 * (1.0 - smoothstep(0.85, 1.0, sqrt(u.x) + sqrt(u.y)));
             float L = length(uTail);
             if (L > 0.1) {
               vec2 dir = uTail / L;
@@ -405,12 +405,12 @@ export class Fx {
               float k = floor(q.x / 0.19 + 0.5), n = floor(L / 0.19 - 0.6);
               if (k >= 1.0 && k <= n) {
                 float f = 1.0 - (k - 1.0) / n;
-                float m = 1.0 - smoothstep(-px, px, box(vec2(q.x - k * 0.19, q.y), vec2(0.02 + 0.05 * f)));
+                float m = 1.0 - smoothstep(-px, px, box(vec2(q.x - k * 0.19, q.y), vec2(0.035 + 0.055 * f)));
                 // The light runs up the tail once, from the old place to the new.
                 float at = (n - k) * 0.035;
                 float lit = smoothstep(at, at + 0.06, uAge), flash = lit * (1.0 - smoothstep(at + 0.06, at + 0.5, uAge));
                 col = mix(mix(uColor2, uColor, f), vec3(1.0), 0.45 * flash);
-                a = max(a, m * lit * (0.3 + 0.5 * f));
+                a = max(a, m * lit * (0.45 + 0.5 * f));
               }
             }
           }
@@ -587,7 +587,8 @@ export class Fx {
     for (const q of this.prints) {
       if (q.rank < 0) continue;
       q.rank++;
-      q.goal = (q.style ? 1 : PRINT_A) * Math.max(0, 1 - q.rank / PRINT_LIFE);
+      const age = q.rank / PRINT_LIFE;
+      q.goal = q.style ? Math.max(0, 1 - age * age) : PRINT_A * Math.max(0, 1 - age); // an earned trail holds its colour longer
       if (q.rank >= PRINT_LIFE) q.rank = -1; // forgotten; it only finishes fading
     }
     let x = 0, z = 0;
@@ -611,7 +612,7 @@ export class Fx {
     next.x = x;
     next.z = z;
     // The quad: the footprint and its border, stretched to take in the tail.
-    const pad = style === 'dust' ? PRINT_PAD : 0.15;
+    const pad = style === 'dust' ? PRINT_PAD : 0.22;
     const x0 = Math.min(-hx, tx) - pad, x1 = Math.max(hx, tx) + pad, z0 = Math.min(-hz, tz) - pad, z1 = Math.max(hz, tz) + pad;
     next.mesh.position.set(x + (x0 + x1) / 2, 0.008, z + (z0 + z1) / 2);
     next.mesh.scale.set(x1 - x0, 1, z1 - z0);
@@ -648,7 +649,7 @@ export class Fx {
       const x = at.x + ex, z = at.z + ez;
       if (style === 'petals') {
         this.emit(i, x, 0.35 + 0.35 * r2, z, c * 0.3, 0.25, s * 0.3, 1.3 + 0.5 * r, 0);
-        this.style(i, this.inks.petals[k & 1], 1, 0.95, 0.15 + 0.03 * r2, 1, 1, PETAL, 0.3, 0.1, 0.75);
+        this.style(i, this.inks.petals[k & 1], 1, 0.95, 0.22 + 0.05 * r2, 1, 1, PETAL, 0.3, 0.1, 0.75);
         this.ay[i] = -1.1;
         this.drag[i] = 2.4;
         this.floor[i] = 0.03;
@@ -656,16 +657,16 @@ export class Fx {
         this.turnBy(i, PETAL, r, (k & 1 ? 1 : -1) * (0.35 + 0.3 * r2));
       } else if (style === 'bubbles') {
         this.emit(i, x, 0.08, z, c * 0.12, 0.3 + 0.25 * r2, s * 0.12, 1.0 + 0.7 * r, 0.08 * k);
-        this.style(i, this.inks.bubbles[0], 1, 0.85, 0.1 + 0.08 * r2, 1.25, 1, BUBBLE, 0.3, 0.15, 0.9);
+        this.style(i, this.inks.bubbles[0], 1, 0.85, 0.16 + 0.12 * r2, 1.25, 1, BUBBLE, 0.3, 0.15, 0.9);
         this.ay[i] = 0.12;
         this.sway[i] = 0.14;
       } else if (style === 'stardust') {
         this.emit(i, x, 0.06 + 0.2 * r2, z, c * 0.2, 0.22 + 0.2 * r, s * 0.2, 0.8 + 0.5 * r2, 0.05 * k);
-        this.style(i, this.inks.stardust[k & 1], 1, 0.95, k & 1 ? 0.06 : 0.17, 0.5, 1, k & 1 ? SQUARE : STAR, 0.3, 0.15, 0.5);
+        this.style(i, this.inks.stardust[k & 1], 1, 0.95, k & 1 ? 0.09 : 0.26, 0.5, 1, k & 1 ? SQUARE : STAR, 0.3, 0.15, 0.5);
         this.drag[i] = 1.2;
       } else if (style === 'paint') {
         this.emit(i, x, 0.06, z, c * (0.5 + 0.4 * r), 0.9 + 0.5 * r2, s * (0.5 + 0.4 * r), 0.42 + 0.12 * r, 0);
-        this.style(i, at.mat.uniforms.uColor.value as THREE.Color, 1, 0.9, 0.075 + 0.035 * r2, 0.7, 1, SQUARE, 0.3, 0.05, 0.7);
+        this.style(i, at.mat.uniforms.uColor.value as THREE.Color, 1, 0.9, 0.1 + 0.05 * r2, 0.7, 1, SQUARE, 0.3, 0.05, 0.7);
         this.ay[i] = -6;
         this.floor[i] = 0.02;
         this.turnBy(i, SQUARE, r, 0.8);
@@ -673,7 +674,7 @@ export class Fx {
         // Sparks along the way it came, waking one after the other.
         const f = 1 - (k + r) / n;
         this.emit(i, at.x + tx * f + (r2 - 0.5) * 0.2, 0.08 + 0.12 * r, at.z + tz * f + (r - 0.5) * 0.2, -tx * 0.3, 0.25 * r2, -tz * 0.3, 0.45 + 0.3 * r, 0.04 * k);
-        this.styleMix(i, this.inks.comet[0], this.inks.comet[1], f, 0.95, 0.06 + 0.06 * r2, 0.4, 1, SQUARE, 0.3, 0.1, 0.4);
+        this.styleMix(i, this.inks.comet[0], this.inks.comet[1], f, 0.95, 0.09 + 0.08 * r2, 0.4, 1, SQUARE, 0.3, 0.1, 0.4);
         this.turnBy(i, SQUARE, 0.125, 0.3);
       }
     }

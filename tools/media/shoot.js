@@ -1,6 +1,7 @@
 // Run with Playwright against the dev server (it is one function taking a page). Saves into media/.
 async (page) => {
   const OUT = 'D:/Projects/Bricked/media/', URL = 'http://localhost:5173/tools/media/index.html';
+  const BADGES_ONLY = false; // the street and houses take longer
   const errs = [];
   page.on('pageerror', (e) => errs.push(String(e).slice(0, 300)));
   // The dev server reloads pages on every saved file; a picture half way through must not be lost to that.
@@ -17,16 +18,26 @@ async (page) => {
   };
 
   const won = (n) => ({ solved: true, par: n > 1, flawless: n > 2 });
-  // Only finished pictures with a final name. Still to add: the Coral and Mint crests, and Mint's and Night's levels.
+  // Every badge as it is first won; and the better states where they make a good picture.
+  const { levels, deeds } = await page.evaluate(async () => {
+    const [{ CHAPTERS }, { ACHIEVEMENTS }, { rankOf }] = await Promise.all([import('/levels/index.ts'), import('/src/core/achievements.ts'), import('/src/render/badge.ts')]);
+    return {
+      levels: CHAPTERS.flatMap((c, k) => c.levels.map((l, i) => [l.id, l.name, rankOf(i, c.levels.length), k])),
+      deeds: ACHIEVEMENTS.map((a) => [a.id, a.title]),
+    };
+  });
+  const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const crests = [['cutting-the-mustard', 'Mustard'], ['beachcomber', 'Coral'], ['mint-condition', 'Mint'], ['night-shift', 'Night']];
+  const named = crests.map(([id]) => id);
   const badges = [
     ['head-brick', 'head', 'brick-by-brick', 'Brick by Brick', 0, 1], ['head-brick-flawless', 'head', 'brick-by-brick', 'Brick by Brick', 0, 3],
-    ['crest-mustard', 'crest', 'cutting-the-mustard', 'Mustard', 0, 1], ['crest-night', 'crest', 'night-shift', 'Night', 3, 1],
-    ['keystone-solved', 'captain', 'L15', 'Keystone', 0, 1], ['keystone-par', 'captain', 'L15', 'Keystone', 0, 2], ['keystone-flawless', 'captain', 'L15', 'Keystone', 0, 3],
-    ['high-tide', 'captain', 'C12', 'High Tide', 1, 1], ['the-long-way-round', 'house', 'L03', 'The Long Way Round', 0, 1],
-    ['glass', 'class', 'L05', 'Glass', 0, 1], ['first-bridge', 'class', 'L07', 'First Bridge', 0, 1], ['sandcastle', 'class', 'C01', 'Sandcastle', 1, 1],
-    ['rosette-rolling-stone', 'rosette', 'rolling-stone', 'Rolling Stone', 0, 1], ['rosette-hat-trick', 'rosette', 'hat-trick', 'Hat-trick', 0, 1], ['rosette-tourist', 'rosette', 'tourist', 'Tourist', 0, 1],
+    ...crests.flatMap(([id, name], k) => [[`crests/${slug(name)}`, 'crest', id, name, k, 1], [`crests/${slug(name)}-flawless`, 'crest', id, name, k, 3]]),
+    ...levels.map(([id, name, rank, k]) => [`levels/${id}-${slug(name)}`, rank, id, name, k, 1]),
+    ...levels.filter(([, , rank]) => rank === 'captain').flatMap(([id, name, rank, k]) => [[`levels/${id}-${slug(name)}-par`, rank, id, name, k, 2], [`levels/${id}-${slug(name)}-flawless`, rank, id, name, k, 3]]),
+    ...deeds.filter(([id]) => !named.includes(id) && id !== 'brick-by-brick').map(([id, name]) => [`rosettes/${slug(name)}`, 'rosette', id, name, 0, 1]),
   ];
   for (const [file, rank, levelId, levelName, chapter, n] of badges) await take('badge', { rank, levelId, levelName, chapter, earned: won(n) }, 1024, `badges/${file}.png`);
+  if (BADGES_ONLY) return errs;
 
   const houses = [['mustard', 'mustard-cottage'], ['coral', 'beach-house'], ['mint', 'greenhouse'], ['night', 'lighthouse']];
   for (let i = 0; i < houses.length; i++) await take('street', { theme: houses[i][0], house: i, w: 2000, h: 2000 }, 0, `street/${houses[i][1]}.jpg`);
