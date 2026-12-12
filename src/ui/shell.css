@@ -128,7 +128,7 @@
   justify-content: space-between;
   gap: 6px;
 }
-.menu-slab b { font-weight: 400; font-size: calc(14.5px * var(--ts)); letter-spacing: 0.04em; }
+.menu-slab b { font-weight: 400; font-size: min(calc(14.5px * var(--ts)), 4.4vw); letter-spacing: 0.02em; }
 @media (hover: hover) { .menu-primary:hover, .menu-slab:hover { filter: brightness(1.04); } }
 .menu-glyph { display: block; overflow: visible; }
 /* The card is the same tone as a lit stone, so the glyphs step down one shade to stand out on it. */

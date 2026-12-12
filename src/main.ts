@@ -765,8 +765,7 @@ async function main() {
   let reminded = false;
   /** The player came in by tapping the daily reminder: today's puzzle, over whatever was open. */
   function openReminded() {
-    if (ui.screen === 'title') { reminded = true; return; } // the first tap starts the sound, and then this
-    reminded = false;
+    if (ui.screen === 'title') { reminded = true; return; } // the first tap starts the sound, and opens it (onBegin)
     // Not over a badge, a gift or the ending, nor over work that isn't saved. The menu marks the daily anyway.
     if (hurryStreet || game.landing || editor.visible || updatePanel.visible || !playableDailies().length) return;
     const go = () => {
@@ -795,7 +794,7 @@ async function main() {
   // ---------------------------------------------------------------- build the screens
 
   const ui = new Ui(root, {
-    onBegin: () => { sound.unlock(); sound.startPad(); if (reminded) openReminded(); else if (!playLink()) { if (Object.keys(progress.levels).length || loadSession()) toMenu(); else void start(chapterTarget(0, 0)!); } greetRestored(); greetWardrobe(); },
+    onBegin: () => { sound.unlock(); sound.startPad(); if (reminded && playableDailies().length) open(dailyTarget(dailyRef())); else if (!playLink()) { if (Object.keys(progress.levels).length || loadSession()) toMenu(); else void start(chapterTarget(0, 0)!); } greetRestored(); greetWardrobe(); },
     onBack: () => { if (game.landing) return; if (settings.confirmLeave && !ui.resultUp && game.timeline() > 0) pauseLevel(true); else leaveLevel(); },
     onPause: () => pauseLevel(),
     onUndo: () => game.undo(),
@@ -1037,6 +1036,7 @@ async function main() {
     Object.assign(window, {
       __load: go,
       __app: {
+        remind: openReminded,
         progress: () => progress, settings: () => settings, set: (s: Partial<SettingsV2>) => changeSettings({ ...settings, ...s }),
         menu: toMenu, map: toMap, levels: toMyLevels, edit: toEditor, code: playCode,
       },

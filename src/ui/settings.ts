@@ -158,7 +158,7 @@ const BODY = `
       <p class="pn-msg" data-m="update" role="status"></p>
     </div>
     ${toggle('updates', 'Look for updates', 'Asks GitHub when the app opens, a few times a day at most')}` : ''}
-    <div class="pn-row">${lab('Privacy', canUpdate ? 'Your progress stays on this device. Only update checks use the internet.' : 'No data leaves your device.')}</div>
+    <div class="pn-row">${lab('Privacy', canUpdate ? 'Nothing is sent to us. Only update checks use the internet.' : 'No data leaves your device.')}</div>
     <details class="pn-row pn-stack">
       <summary>${lab('Credits and licences', 'The open-source work this game stands on')}</summary>
       <ul class="pn-licences">
