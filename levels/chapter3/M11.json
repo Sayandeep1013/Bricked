@@ -1,0 +1,72 @@
+{
+  "id": "M11",
+  "name": "Combination",
+  "caption": "One helps, one meddles, one can’t make up its mind.",
+  "map": [
+    "...x.....",
+    "..####...",
+    "..####ABG",
+    "..####...",
+    "S####z...",
+    ".....C...",
+    ".....#...",
+    ".....y..."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "B": {
+      "type": "bridge",
+      "id": "B"
+    },
+    "C": {
+      "type": "bridge",
+      "id": "C"
+    },
+    "x": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        },
+        {
+          "bridge": "C",
+          "mode": "toggle"
+        }
+      ]
+    },
+    "y": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "B",
+          "mode": "toggle"
+        }
+      ]
+    },
+    "z": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "C",
+          "mode": "toggle"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false,
+    "B": false,
+    "C": true
+  },
+  "par": 19,
+  "solution": "RRUURDLUDDRRDDUUURR",
+  "shortest": 1,
+  "decoys": {
+    "head for the stairs first: the switch at the top pulled the step out from under you": "RRULDRURD",
+    "press one switch and make straight for the bowl: only the first half of the way is there": "RRUURDLUDRRR"
+  }
+}

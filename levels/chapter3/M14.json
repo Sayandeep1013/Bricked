@@ -1,0 +1,66 @@
+{
+  "id": "M14",
+  "name": "There and Back",
+  "caption": "The bowl’s right there. The way in isn’t.",
+  "map": [
+    "S#x####",
+    ".##A###",
+    ".######",
+    ".C...B.",
+    ".G...#.",
+    ".....y#",
+    ".....##"
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "B": {
+      "type": "bridge",
+      "id": "B"
+    },
+    "C": {
+      "type": "bridge",
+      "id": "C"
+    },
+    "x": {
+      "type": "firm",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        },
+        {
+          "bridge": "B",
+          "mode": "toggle"
+        }
+      ]
+    },
+    "y": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        },
+        {
+          "bridge": "C",
+          "mode": "toggle"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": true,
+    "B": true,
+    "C": false
+  },
+  "par": 20,
+  "solution": "RRDRRDDUUULLDLURDLDD",
+  "shortest": 1,
+  "decoys": {
+    "straight round to the bowl: the last bridge is still out": "RRDRULDLD",
+    "press the far switch and hurry home: it opened the last bridge and took the middle of the floor": "RRDRRDDUUULD"
+  }
+}

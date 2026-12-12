@@ -1,6 +1,6 @@
 // Musical moves (GAME_PLAN §24): every level hums its own short phrase, chosen by its id. This file is
 // pure (no Web Audio): the key that everything in sound.ts is pitched to, and the phrase itself as
-// scale degrees. Sharing one pentatonic with the ambient pad is what keeps the two from clashing.
+// scale degrees. Sharing one pentatonic with the music (music.ts) is what keeps the two from clashing.
 
 const PENTA = [0, 2, 4, 7, 9];
 const ROOT = 50; // D3

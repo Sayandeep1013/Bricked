@@ -1,0 +1,40 @@
+{
+  "id": "N06",
+  "name": "Snowflake",
+  "caption": "You can’t just wander in. Take a proper run-up.",
+  "map": [
+    "..#A#..",
+    "..iii..",
+    "#i#i#i#",
+    ".iiGii.",
+    "Si#i#it",
+    "..iii..",
+    "...#..."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "t": {
+      "type": "firm",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "open"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false
+  },
+  "par": 14,
+  "solution": "RRULLDRRLULURD",
+  "shortest": 1,
+  "decoys": {
+    "line up for the run-in straight away: the one tile you need for it isn’t there": "RURUL",
+    "straight across to the switch: you reach it lying down, it takes no notice, and you roll off the far side": "RRRR",
+    "roll over the bowl and off down the ice: you end up on the far shore with no room to turn": "RRULDD"
+  }
+}

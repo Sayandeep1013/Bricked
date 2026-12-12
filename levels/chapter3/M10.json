@@ -1,0 +1,60 @@
+{
+  "id": "M10",
+  "name": "Behind You",
+  "caption": "The door shut behind you. They do that.",
+  "map": [
+    ".#x###",
+    ".#####",
+    "..###C",
+    ".##.##",
+    "S#Ay##",
+    "..G..."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "C": {
+      "type": "bridge",
+      "id": "C"
+    },
+    "x": {
+      "type": "firm",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        },
+        {
+          "bridge": "C",
+          "mode": "toggle"
+        }
+      ]
+    },
+    "y": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        },
+        {
+          "bridge": "C",
+          "mode": "toggle"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": true,
+    "C": false
+  },
+  "par": 17,
+  "solution": "RRRUUUULDLURDDLDD",
+  "shortest": 1,
+  "decoys": {
+    "turn round at once, since the bowl’s right there: the door you came in by has gone": "RRL",
+    "round the top and down to the bowl: the first door is still shut, as you left it": "RRRUULULDD"
+  }
+}

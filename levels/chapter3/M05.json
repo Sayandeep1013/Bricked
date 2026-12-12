@@ -1,0 +1,45 @@
+{
+  "id": "M05",
+  "name": "Seesaw",
+  "caption": "When one side goes up, the other comes down.",
+  "map": [
+    "###AS#t.",
+    ".##..##B",
+    ".##..##B",
+    "..#..#.G"
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "B": {
+      "type": "bridge",
+      "id": "B"
+    },
+    "t": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        },
+        {
+          "bridge": "B",
+          "mode": "toggle"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": true,
+    "B": false
+  },
+  "par": 13,
+  "solution": "LLDRURRDRUDRD",
+  "shortest": 1,
+  "decoys": {
+    "turn round on the far side and come straight home: nobody tipped the seesaw": "LLDRURRDRR",
+    "tip the seesaw first, since it is right there: now the way to the far side is gone": "RLL"
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "id": "N15",
+  "name": "First Light",
+  "caption": "It’s nearly morning. Somebody put a light on.",
+  "map": [
+    "qicgg....",
+    "c.B.g....",
+    "cBGBg#..%",
+    "..B.....#",
+    "..c.....A",
+    "..#...###",
+    ".....x##.",
+    "...##g##.",
+    "..S#####."
+  ],
+  "legend": {
+    "%": {
+      "type": "split",
+      "to": [
+        [
+          2,
+          5
+        ],
+        [
+          5,
+          2
+        ]
+      ]
+    },
+    "x": {
+      "type": "firm",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "open"
+        }
+      ]
+    },
+    "q": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "B",
+          "mode": "open"
+        }
+      ]
+    },
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "B": {
+      "type": "bridge",
+      "id": "B"
+    }
+  },
+  "bridges": {
+    "A": false,
+    "B": false
+  },
+  "par": 25,
+  "solution": "RRRUULRURUUUTLUULLLDDRRDU",
+  "shortest": 1,
+  "decoys": {
+    "walk straight up to the plate: the doorstep is glass": "RUR",
+    "head up the hill without the plate: no bridge": "RRRUUURU",
+    "light the lamp, then meet one step too low: you lie across the bowl and tip off behind it": "RRRUULRURUUTLUULLLDDRRDDUUU"
+  }
+}

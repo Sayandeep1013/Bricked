@@ -1,0 +1,36 @@
+{
+  "id": "N11",
+  "name": "Two Roads",
+  "caption": "One road each. See you both at the other end.",
+  "map": [
+    "S##cc..",
+    "####%.#",
+    ".####.c",
+    "......c",
+    "......c",
+    "Giiiiic",
+    "#......"
+  ],
+  "legend": {
+    "%": {
+      "type": "split",
+      "to": [
+        [
+          6,
+          1
+        ],
+        [
+          0,
+          6
+        ]
+      ]
+    }
+  },
+  "par": 18,
+  "solution": "RDDRURDLURDDDDTURL",
+  "shortest": 1,
+  "decoys": {
+    "ice half first: they join pointing up the sand road, and tip off the side": "RDDRURDLURTURTDDDL",
+    "send both halves to the bowl: they join across it, lying down": "RDDRURDLURDDDDLU"
+  }
+}

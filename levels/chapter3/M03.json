@@ -1,0 +1,38 @@
+{
+  "id": "M03",
+  "name": "Butterfingers",
+  "caption": "Every touch counts, even the ones you didn’t mean.",
+  "map": [
+    "####",
+    "#S.#",
+    "##.#",
+    "#t##",
+    ".###",
+    "G#AA"
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "t": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false
+  },
+  "par": 12,
+  "solution": "DDRULULDRDDL",
+  "shortest": 1,
+  "decoys": {
+    "one touch, then straight out over the bridge: it’s there, but you reach the bowl lying down and roll past": "DDRDLL",
+    "turn round on the way and brush the switch again: now the bridge has gone": "DDRULDR"
+  }
+}

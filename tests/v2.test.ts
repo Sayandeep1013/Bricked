@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEVELS } from '../levels';
 import {
   type DailyState, type ProgressV2, DEFAULT_PROGRESS, DEFAULT_SETTINGS,
-  exportCode, importCode, loadAll, migrateProgress, migrateSettings, resetAll, saveProgress, saveSettings,
+  cleanName, exportCode, importCode, loadAll, mergeProgress, migrateProgress, migrateSettings, resetAll, saveProgress, saveSettings,
 } from '../src/app/store';
 import { type AttemptEnd, ACHIEVEMENTS, checkAchievements } from '../src/core/achievements';
 import { decodeLevel, encodeLevel } from '../src/core/codec';
@@ -249,10 +249,10 @@ describe('achievements', () => {
   };
   const nothing = () => {};
 
-  it('has 20, each with its own id and title', () => {
-    expect(ACHIEVEMENTS).toHaveLength(20);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(20);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.title)).size).toBe(20);
+  it('has 23, each with its own id and title', () => {
+    expect(ACHIEVEMENTS).toHaveLength(23);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(23);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.title)).size).toBe(23);
     expect(ACHIEVEMENTS.filter((a) => a.hidden).map((a) => a.id)).toEqual(['good-brick']);
   });
 
@@ -389,6 +389,37 @@ describe('storage', () => {
     for (const bad of ['', 'BRKSAVE-', code.slice(0, -2), code.replace('BRKSAVE-', 'BRK1-'), `${code.slice(0, 40)}${code[40] === 'A' ? 'B' : 'A'}${code.slice(41)}`]) {
       expect(importCode(bad)).toBeNull();
     }
+  });
+
+  it('brings a copy back without losing anything on either side', () => {
+    const here = migrateProgress({ v: 2, photos: 2, began: '2026-12-12', brickName: 'Rusty', totals: { falls: 5, rolls: 9 }, custom: [{ id: 'a', name: 'A', code: 'x' }],
+      levels: { L01: { best: 6, medals: {}, bestTime: 9 }, L02: { best: 5, medals: { par: true } } },
+      daily: { lastSolved: '2026-12-14', streak: 1, best: 3, results: { '2026-12-14': { moves: 9, par: 9, flawless: false, time: 4 } } } });
+    const there = migrateProgress({ v: 2, photos: 7, began: '2026-12-20', totals: { falls: 2, rolls: 30 }, custom: [{ id: 'b', name: 'same', code: 'x' }, { id: 'c', name: 'C', code: 'y' }],
+      levels: { L01: { best: 4, medals: { par: true, flawless: true }, bestTime: 20 }, L03: { best: 8, medals: {} } }, finished: { 1: '2026-12-30' },
+      daily: { lastSolved: '2026-12-13', streak: 8, best: 8, results: { '2026-12-14': { moves: 11, par: 9, flawless: false, time: 4 }, '2026-12-13': { moves: 9, par: 9, flawless: true, time: 4 } } } });
+    const m = mergeProgress(here, there);
+    expect(m.levels.L01).toEqual({ best: 4, medals: { solved: true, par: true, flawless: true }, bestTime: 9 });
+    expect(Object.keys(m.levels).sort()).toEqual(['L01', 'L02', 'L03']);
+    expect([m.totals.falls, m.totals.rolls, m.photos, m.began, m.brickName]).toEqual([5, 30, 7, '2026-12-12', 'Rusty']);
+    expect([m.daily.streak, m.daily.best, m.daily.results['2026-12-14'].moves]).toEqual([1, 8, 9]);
+    expect(m.custom.map((l) => l.id)).toEqual(['a', 'c']);
+    expect(m.finished).toEqual({ 1: '2026-12-30' });
+    expect(mergeProgress(m, m)).toEqual(m);
+    expect(mergeProgress(migrateProgress(null), there)).toEqual(there);
+  });
+
+  it('falls back to the spare save when the current one cannot be read', async () => {
+    await saveProgress({ ...migrateProgress(null), photos: 4 });
+    await loadAll(); // opening the app keeps a spare
+    localStorage.setItem('CapacitorStorage.bricked.progress', '{"v":2,"pho');
+    expect((await loadAll()).progress.photos).toBe(4);
+  });
+
+  it('keeps names short and printable', () => {
+    expect(cleanName('  Sir\n Rolls  ')).toBe('Sir Rolls');
+    expect(cleanName('<b>Brickbert the Third')).toBe('bBrickbert the');
+    expect(cleanName('   ')).toBe('');
   });
 
   it('resets everything, the level in progress included', async () => {

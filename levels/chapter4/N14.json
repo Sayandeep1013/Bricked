@@ -1,0 +1,52 @@
+{
+  "id": "N14",
+  "name": "Stay Put",
+  "caption": "One of you has to go. The other has the harder job.",
+  "map": [
+    "...p....",
+    ".#####.S",
+    ".#...#.#",
+    "#c##.##c",
+    "###A...%",
+    "...A....",
+    "...G...."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "p": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "open"
+        }
+      ]
+    },
+    "%": {
+      "type": "split",
+      "to": [
+        [
+          0,
+          4
+        ],
+        [
+          6,
+          3
+        ]
+      ]
+    }
+  },
+  "bridges": {
+    "A": false
+  },
+  "par": 20,
+  "solution": "DDRRUTLUULLUDLLDDRDD",
+  "shortest": 1,
+  "decoys": {
+    "send the near half: the bridge is in, and you’re both on the side that can’t use it": "DDRUUURRUDRRDDL",
+    "leave the other half where it landed: you meet on the wrong row and take the bridge sideways": "DDTLUULLUDLLDDDRR"
+  }
+}

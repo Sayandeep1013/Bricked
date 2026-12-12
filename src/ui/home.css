@@ -1,0 +1,171 @@
+/* Home, the brick's name and the ending: words over the street. Plates and plaques
+   lie flush, like every other card; what can be pressed sinks (press.css). */
+
+/* ---------- home ---------- */
+.home { display: flex; flex-direction: column; justify-content: space-between; touch-action: none; cursor: grab; }
+.home:active { cursor: grabbing; }
+.home button { cursor: pointer; }
+.home-head {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  align-items: start;
+  justify-items: center;
+  gap: 8px;
+  padding: calc(var(--safe-t) + 4px) max(12px, var(--safe-r)) 0 max(12px, var(--safe-l));
+}
+
+/* The plate by the front door: enamel on a brick, held by two screws. */
+#ui .home-plate {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 46px;
+  padding: 8px 22px;
+  border: 0;
+  border-radius: var(--r-s);
+  color: var(--ink);
+  background: var(--sheet);
+}
+.home-plate::before, .home-plate::after { content: ''; position: absolute; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; background: rgb(var(--ink-rgb) / 0.35); border-radius: 1px; }
+.home-plate::before { left: 9px; }
+.home-plate::after { right: 9px; }
+.home-plate b { font-weight: 600; font-size: calc(20px * var(--ts)); line-height: 1.2; letter-spacing: 0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-plate.long { padding-inline: 19px; gap: 5px; }
+.home-plate.long b { font-size: calc(16px * var(--ts)); }
+.home-plate svg { flex: none; width: 16px; height: 16px; opacity: 0.65; }
+
+.home-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 0 max(12px, var(--safe-r)) calc(var(--safe-b) + 8px) max(12px, var(--safe-l));
+}
+.home-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 10px; width: 100%; max-width: 440px; }
+.home-plaque {
+  min-height: calc(112px * var(--ts));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 13px 16px 14px;
+  border-radius: var(--r);
+  text-align: center;
+  color: var(--ink);
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1.5px var(--edge), 0 10px 26px rgb(var(--shadow-rgb) / 0.16);
+}
+.home-plaque h2 { font-weight: 600; font-size: calc(18px * var(--ts)); line-height: 1.25; }
+.home-plaque p { font-size: calc(14.5px * var(--ts)); line-height: 1.4; color: var(--ink-soft); }
+/* One small brick per level, laid or not. */
+.home-course { display: flex; justify-content: center; gap: 3px; margin-top: 7px; }
+.home-course i { flex: 0 1 12px; height: 8px; border-radius: 1px; background: rgb(var(--ink-rgb) / 0.16); box-shadow: inset 0 0 0 1px var(--edge); }
+.home-course i.on { background: var(--brick-top); box-shadow: 0 2px 0 var(--brick-right); }
+.home-course.all { gap: 8px; }
+.home-bar { flex: 0 1 44px; display: block; height: 8px; border-radius: 1px; background: rgb(var(--ink-rgb) / 0.16); box-shadow: inset 0 0 0 1px var(--edge); }
+.home-course .home-bar i { display: block; height: 100%; background: var(--brick-top); box-shadow: 0 2px 0 var(--brick-right); }
+.home-course .home-bar i[style='width:0%'] { display: none; }
+
+#ui .home .pn-icon:disabled { opacity: 0.4; cursor: default; }
+.home-dots { display: flex; gap: 8px; margin-top: 4px; }
+.home-dots i { width: 8px; height: 8px; border-radius: 1px; background: rgb(var(--ink-rgb) / 0.3); transition: background-color 200ms ease, scale 200ms var(--ease-out); }
+.home-dots i:first-child { width: 16px; }
+.home-dots i.on { background: var(--ink); scale: 1.15; }
+
+@media (max-height: 560px) {
+  .home-plaque { min-height: 0; padding: 8px 14px 10px; }
+  .home-foot { gap: 10px; }
+  .home-dots { display: none; }
+}
+
+/* ---------- the brick's name ---------- */
+.naming { display: grid; place-items: start center; padding: max(12vh, var(--safe-t)) 18px 0; overflow-y: auto; z-index: 61; }
+.naming.hidden { opacity: 0; }
+.name-card {
+  position: relative;
+  width: 100%;
+  max-width: 350px;
+  display: grid;
+  gap: 14px;
+  padding: 20px 20px 26px;
+  border-radius: var(--r);
+  text-align: center;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1.5px var(--edge), 0 20px 34px rgb(var(--shadow-rgb) / 0.26);
+  transition: translate 420ms var(--ease-out);
+}
+.naming.hidden .name-card { translate: 0 18px; }
+.naming.pn-rm .name-card { translate: none; }
+.name-card h2 { font-weight: 600; font-size: calc(21px * var(--ts)); line-height: 1.25; }
+.name-card .pn-input { width: 100%; min-height: 54px; text-align: center; font-size: calc(20px * var(--ts)); font-weight: 600; border-radius: var(--r-s); }
+.name-brick { width: 44px; height: 74px; margin: 2px auto 0; display: block; }
+.name-brick .f-top { fill: var(--brick-top); }
+.name-brick .f-left { fill: var(--brick-left); }
+.name-brick .f-right { fill: var(--brick-right); }
+@media (max-height: 480px) { .name-brick { display: none; } .naming { padding-top: 10px; } }
+
+/* ---------- the menu's little house ---------- */
+.house-glyph .hg-plot { fill: rgb(var(--stone-ink-rgb) / 0.16); }
+.house-glyph .hg-todo { fill: none; stroke: rgb(var(--stone-ink-rgb) / 0.55); stroke-width: 1; stroke-dasharray: 2 2; stroke-linejoin: miter; }
+.house-glyph .hg-wall .f-left { fill: #d8a63c; }
+.house-glyph .hg-wall .f-right { fill: #b27f27; }
+.house-glyph .hg-wall .f-top { fill: #f0cb6b; }
+.house-glyph .hg-wall.odd .f-left { fill: #cd9a33; }
+.house-glyph .hg-wall.odd .f-right { fill: #a67522; }
+.house-glyph .hg-gable { fill: #b27f27; }
+.house-glyph .hg-roof { fill: #c8643a; }
+.house-glyph .hg-verge { fill: #8c3f22; }
+.house-glyph .hg-door { fill: #2f6a5e; }
+.house-glyph .hg-light { fill: #ffe596; stroke: #f6ecd2; stroke-width: 0.9; }
+
+/* ---------- the ending, and the end of a chapter ---------- */
+/* Over dusk the words are always lamplight, whatever the theme; by day they take the theme's ink. */
+.tale { touch-action: none; cursor: default; text-align: center; color: var(--tale, #fff1d0); text-shadow: 0 1px 2px rgb(24 12 34 / 0.55), 0 0 18px rgb(24 12 34 / 0.45); }
+.tale.day { --tale: var(--ink); text-shadow: 0 0 14px rgb(var(--ground-rgb)), 0 0 4px rgb(var(--ground-rgb) / 0.8); }
+.tale-words { position: absolute; left: 0; right: 0; top: calc(var(--safe-t) + 7vh); padding: 0 26px; display: grid; justify-items: center; }
+.tale-words > div {
+  grid-area: 1 / 1;
+  max-width: 420px;
+  opacity: 0;
+  translate: 0 8px;
+  transition: opacity 900ms ease, translate 1400ms var(--ease-out);
+}
+.tale-words > div.on { opacity: 1; translate: 0 0; transition: opacity 1300ms ease 150ms, translate 1800ms var(--ease-out) 150ms; }
+.tale.pn-rm .tale-words > div { translate: none; }
+/* The lanterns rise behind the words: a patch of plain sky keeps them readable. */
+.tale:not(.day) .tale-words > div { padding: 18px 30px 22px; margin-top: -18px; background: radial-gradient(closest-side, rgb(22 22 46 / 0.82) 35%, rgb(22 22 46 / 0)); }
+.tale-words h2 { font-weight: 400; font-size: calc(27px * var(--ts)); line-height: 1.28; letter-spacing: 0.005em; text-wrap: balance; overflow-wrap: anywhere; }
+.tale-words h2 b { font-weight: 600; }
+.tale-words p { margin-top: 10px; font-size: calc(16.5px * var(--ts)); line-height: 1.5; opacity: 0.94; text-wrap: balance; }
+.tale-low {
+  position: absolute;
+  left: 24px; right: 24px; bottom: calc(var(--safe-b) + 26px);
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+}
+/* The evening sky is brightest at the bottom: a little of the night comes up behind the credits. */
+.tale-low::before {
+  content: ''; position: absolute; z-index: -1;
+  inset: -150px -24px calc(-26px - var(--safe-b));
+  background: linear-gradient(to bottom, rgb(40 18 44 / 0), rgb(40 18 44 / 0.1) 22%, rgb(40 18 44 / 0.45) 55%, rgb(40 18 44 / 0.66));
+  opacity: 0;
+  transition: opacity 1600ms ease;
+}
+.tale:not(.day) .tale-low:has(.tale-credits.on)::before { opacity: 1; }
+.tale-credits { font-size: calc(13.5px * var(--ts)); line-height: 1.6; text-wrap: balance; opacity: 0; transition: opacity 1600ms ease; }
+.tale-credits.on { opacity: 1; }
+.tale-go { font-size: calc(14.5px * var(--ts)); font-weight: 600; opacity: 0; transition: opacity 700ms ease; }
+.tale-go.on { opacity: 1; }
+.tale .pn-btn { opacity: 0; visibility: hidden; text-shadow: none; transition: opacity 260ms ease, visibility 0s linear 260ms; }
+.tale .pn-btn.on { opacity: 1; visibility: visible; transition: opacity 260ms ease; }
+.tale-skip { position: absolute; bottom: 0; }
+@media (max-height: 560px) { .tale-words { top: calc(var(--safe-t) + 2vh); } .tale-words h2 { font-size: calc(21px * var(--ts)); } }
+[data-contrast='high'] .tale:not(.day) { text-shadow: 0 0 3px #180c22, 0 0 10px #180c22, 0 0 20px #180c22; }
+
+/* ---------- a piece being laid: the street has the screen to itself, and a tap hurries it ---------- */
+#ui[data-street] > :not(.home, .naming, .tale, .cer, .pn-toasts, .street-tap, .sr) { opacity: 0 !important; pointer-events: none !important; }
+#ui[data-street] > :not(.home, .naming, .tale, .cer, .pn-toasts, .street-tap, .sr) * { pointer-events: none !important; }
+.street-tap { position: absolute; inset: 0; z-index: 40; pointer-events: auto; }

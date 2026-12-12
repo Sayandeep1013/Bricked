@@ -1,0 +1,40 @@
+{
+  "id": "N01",
+  "name": "One Good Press",
+  "caption": "It’s not the getting there. It’s the getting back.",
+  "map": [
+    "##..",
+    "##..",
+    "#SAG",
+    "cc..",
+    "cc..",
+    "x#..",
+    "##..",
+    "##.."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "x": {
+      "type": "firm",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "open"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false
+  },
+  "par": 9,
+  "solution": "DDDLUUURR",
+  "shortest": 1,
+  "decoys": {
+    "cut across the sand and land straight on the plate: pressed, and no sand left to go home on": "DLDU",
+    "press the plate, then go home the way you came: that lane has crumbled": "DDDLUDRUU"
+  }
+}

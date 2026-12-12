@@ -1,0 +1,39 @@
+{
+  "id": "N08",
+  "name": "Heavy Landing",
+  "caption": "Some plates won’t take you lying down.",
+  "map": [
+    "S.....",
+    "###...",
+    "###...",
+    "#i#.i#",
+    "##ii#i",
+    ".ixiiA",
+    "....#G"
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "x": {
+      "type": "firm",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "open"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false
+  },
+  "par": 15,
+  "solution": "DRDURDUULDRDRRD",
+  "shortest": 1,
+  "decoys": {
+    "cross the plate lying down: it takes no notice, and the bridge at the far end is out": "DRDULDRDR",
+    "straight on from the plate: you stop lying on the bridge, with nothing beyond it": "DRDURDRR"
+  }
+}

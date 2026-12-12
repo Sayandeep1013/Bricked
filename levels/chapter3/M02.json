@@ -1,0 +1,35 @@
+{
+  "id": "M02",
+  "name": "Already Open",
+  "caption": "It was open when you got here. What did you touch?",
+  "map": [
+    "S#t###AAG",
+    "..####...",
+    "..####..."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "t": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": true
+  },
+  "par": 9,
+  "solution": "RRDLURRRR",
+  "shortest": 1,
+  "decoys": {
+    "straight in, find your footing in the room and go: the bridge left when you crossed the switch": "RRDRRUR",
+    "rock on and off the switch until your feet are right: that was a third touch, and the bridge has gone": "RRLRLRRR"
+  }
+}

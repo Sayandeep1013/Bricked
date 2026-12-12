@@ -1,0 +1,45 @@
+{
+  "id": "M07",
+  "name": "Airlock",
+  "caption": "One door at a time, please. It’s draughty.",
+  "map": [
+    "....##.....",
+    "S#GA###B###",
+    "....#t..###",
+    "....##..###"
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "B": {
+      "type": "bridge",
+      "id": "B"
+    },
+    "t": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        },
+        {
+          "bridge": "B",
+          "mode": "toggle"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": true,
+    "B": false
+  },
+  "par": 17,
+  "solution": "RRRDURRRDLULLDULL",
+  "shortest": 1,
+  "decoys": {
+    "straight through to the far door: it is still shut": "RRRRR",
+    "turn round in the far room and walk out again: the first door shut when you swapped them": "RRRDURRRDLULLL"
+  }
+}

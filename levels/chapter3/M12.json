@@ -1,0 +1,62 @@
+{
+  "id": "M12",
+  "name": "Trading Places",
+  "caption": "One door opens, the other shuts. Mind who’s standing where.",
+  "map": [
+    "S.#.#.",
+    "#.A.B.",
+    "#.s.s.",
+    "%.A.B.",
+    "..###s",
+    "....#.",
+    "....G."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "B": {
+      "type": "bridge",
+      "id": "B"
+    },
+    "s": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        },
+        {
+          "bridge": "B",
+          "mode": "toggle"
+        }
+      ]
+    },
+    "%": {
+      "type": "split",
+      "to": [
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          0
+        ]
+      ]
+    }
+  },
+  "bridges": {
+    "A": true,
+    "B": false
+  },
+  "par": 19,
+  "solution": "DDDDTDDTDDRRRLDTDDD",
+  "shortest": 1,
+  "decoys": {
+    "march the first half straight down: his own foot shuts the door in front of him": "DDDDD",
+    "free the first half and send him to the bowl, then try the second: her door shut behind her and nobody rang": "DDDDTDDTDDRRDTD",
+    "ring the last bell and wait by it: they join side by side under the door and tip off the edge": "DDDDTDDTDDRRRTDDD"
+  }
+}

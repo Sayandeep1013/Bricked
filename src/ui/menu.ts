@@ -2,6 +2,7 @@
 // in thumb reach at the bottom, and the middle stays clear so the board shows through.
 import { reducedMotion } from '../anim/motion';
 import { sound } from '../audio/sound';
+import { houseGlyph } from './home';
 import { slab } from './map';
 import './shell.css';
 
@@ -10,13 +11,15 @@ export interface MenuState {
   continue: { label: string } | null;
   dailySolved: boolean; streak: number;
   medals: number; totalMedals: number; newAchievements: number;
+  /** How much of the street is built, 0..1. */
+  built: number;
   /** A newer version of the app is waiting. */
   update: boolean;
   /** A greeting or a bit of small talk, asked for each time the menu opens or the line is tapped. */
   line(): string;
 }
 export interface MenuHandlers {
-  onContinue(): void; onPlay(): void; onChapters(): void; onDaily(): void; onCreate(): void;
+  onContinue(): void; onPlay(): void; onChapters(): void; onDaily(): void; onHome(): void; onCreate(): void;
   onSettings(): void; onStats(): void; onAchievements(): void; onWardrobe(): void; onGuide(): void;
 }
 
@@ -45,7 +48,7 @@ const glyphs = {
   create: glyph(`<g>${slab(30, 19, 23, 10)}</g><path class="menu-plus" d="M30 13v12M24 19h12"/>`),
 };
 
-type Action = 'start' | 'daily' | 'chapters' | 'create' | 'settings' | 'stats' | 'achievements' | 'wardrobe' | 'guide' | 'line';
+type Action = 'start' | 'daily' | 'chapters' | 'home' | 'create' | 'settings' | 'stats' | 'achievements' | 'wardrobe' | 'guide' | 'line';
 
 const small = (a: Action, label: string) =>
   `<button class="btn" data-m="${a}" aria-label="${label}" title="${label}">${icon[a as keyof typeof icon]}${a === 'achievements' ? '<i class="menu-badge" aria-hidden="true" hidden></i>' : a === 'settings' ? '<i class="menu-new" aria-hidden="true" hidden></i>' : ''}</button>`;
@@ -71,10 +74,11 @@ export class Menu {
         <div class="menu-row">
           <button class="menu-slab" data-m="daily">${glyphs.daily}<b>Daily</b><i class="menu-tag" aria-hidden="true"></i></button>
           <button class="menu-slab" data-m="chapters">${glyphs.chapters}<b>Chapters</b></button>
+          <button class="menu-slab" data-m="home"><span class="menu-house"></span><b>Home</b></button>
           <button class="menu-slab" data-m="create">${glyphs.create}<b>Create</b></button>
         </div>
         <div class="menu-foot">
-          ${small('settings', 'Settings')}${small('stats', 'Stats')}${small('achievements', 'Achievements')}${small('wardrobe', 'Wardrobe')}${small('guide', 'How tiles work')}
+          ${small('settings', 'Settings')}${small('stats', 'Stats')}${small('achievements', 'Badges')}${small('wardrobe', 'Wardrobe')}${small('guide', 'How tiles work')}
         </div>
       </nav>`;
     root.append(this.el);
@@ -83,6 +87,7 @@ export class Menu {
       start: () => (this.resume ? h.onContinue() : h.onPlay()),
       daily: () => h.onDaily(),
       chapters: () => h.onChapters(),
+      home: () => h.onHome(),
       create: () => h.onCreate(),
       settings: () => h.onSettings(),
       stats: () => h.onStats(),
@@ -144,10 +149,12 @@ export class Menu {
     q('[data-m="daily"]').setAttribute('aria-label',
       `Daily puzzle, ${s.dailySolved ? 'solved today' : 'not solved yet'}${s.streak > 0 ? `, ${s.streak} day streak` : ''}`);
 
+    q('.menu-house').innerHTML = houseGlyph(s.built);
+
     const badge = q('.menu-badge');
     badge.hidden = s.newAchievements <= 0;
     badge.textContent = s.newAchievements > 9 ? '9+' : String(s.newAchievements);
-    q('[data-m="achievements"]').setAttribute('aria-label', `Achievements${s.newAchievements > 0 ? `, ${s.newAchievements} new` : ''}`);
+    q('[data-m="achievements"]').setAttribute('aria-label', `Badges${s.newAchievements > 0 ? `, ${s.newAchievements} new` : ''}`);
 
     q('.menu-new').hidden = !s.update;
     q('[data-m="settings"]').setAttribute('aria-label', `Settings${s.update ? ', a new version is ready' : ''}`);

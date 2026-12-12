@@ -1,0 +1,40 @@
+{
+  "id": "M04",
+  "name": "Tiptoe",
+  "caption": "It’s asleep. Let’s keep it that way.",
+  "map": [
+    "..S##",
+    "...##",
+    "#####",
+    "###..",
+    "##x..",
+    "A....",
+    "A....",
+    "G...."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "x": {
+      "type": "firm",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": true
+  },
+  "par": 14,
+  "solution": "RDDLDLLURDDLDD",
+  "shortest": 1,
+  "decoys": {
+    "march down and turn in the corner: you stood on the switch, and it took the bridge with it": "RDDLLDDRULLDD",
+    "straight down to the bridge: it’s there, but you arrive side on and half of you isn’t": "RDDLLDDD"
+  }
+}

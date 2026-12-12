@@ -19,13 +19,17 @@ and bring the halves back together. Falls are a soft rewind, never a game over.
 
 ## Screenshots
 
-| Menu | Chapter map | Solved |
+| Menu | Your street | A badge for every level |
 |---|---|---|
-| ![Main menu](docs/screenshots/01-menu.jpg) | ![The Coral chapter map with medals under each level](docs/screenshots/02-map.jpg) | ![Result card with three medals](docs/screenshots/07-level-complete.jpg) |
+| ![Main menu](docs/screenshots/01-menu.jpg) | ![The finished street at dusk: a cottage, a beach house, a greenhouse and a lighthouse](docs/screenshots/13-street.jpg) | ![A flawless badge with its crown](docs/screenshots/15-badge.jpg) |
 
-| Thin Ice | Two Hands | Night theme |
+| Thin Ice | Two Hands | Snowflake |
 |---|---|---|
-| ![The brick lying across glass](docs/screenshots/03-thin-ice.jpg) | ![The brick split into two cubes](docs/screenshots/05-two-hands.jpg) | ![Keystone in the Night theme](docs/screenshots/11-night.jpg) |
+| ![The brick lying across glass](docs/screenshots/03-thin-ice.jpg) | ![The brick split into two cubes](docs/screenshots/05-two-hands.jpg) | ![A frozen pond with the goal in the middle](docs/screenshots/11-night.jpg) |
+
+| Chapter map | Solved | Badge album | Change of Heart |
+|---|---|---|---|
+| ![The Coral chapter map](docs/screenshots/02-map.jpg) | ![Result card with the level's badge and the bar to the next gift](docs/screenshots/07-level-complete.jpg) | ![The badge album](docs/screenshots/14-badges.jpg) | ![The last Mint level](docs/screenshots/12-mint.jpg) |
 
 | Tile guide | Level editor | Wardrobe | Settings |
 |---|---|---|---|
@@ -62,25 +66,25 @@ and bring the halves back together. Falls are a soft rewind, never a game over.
   | Sandstone | Holds you once. Roll off it and it crumbles away. |
   | Ice | With nothing but ice under it, the brick keeps sliding until any part of it reaches another tile. |
 
-- **Twenty-seven levels in two chapters**, each teaching or twisting one idea. Coral opens after ten Mustard levels.
+- **Fifty-seven levels in four chapters**, each teaching or twisting one idea. Solving two thirds of a chapter opens the next.
 
-  | | Mustard | Par | | Coral | Par |
-  |---|---|---|---|---|---|
-  | 1 | First Roll | 4 | 1 | Sandcastle | 9 |
-  | 2 | Stand Up | 5 | 2 | Once Around | 12 |
-  | 3 | The Long Way Round | 6 | 3 | No Way Back | 15 |
-  | 4 | Narrow Way | 11 | 4 | Low Tide | 16 |
-  | 5 | Glass | 6 | 5 | After You | 15 |
-  | 6 | Thin Ice | 10 | 6 | Slide | 8 |
-  | 7 | First Bridge | 6 | 7 | Slippery Edge | 15 |
-  | 8 | Heavy Step | 10 | 8 | Frosted Glass | 15 |
-  | 9 | In Order | 16 | 9 | Icy Ledges | 18 |
-  | 10 | Glasshouse | 15 | 10 | Long Glide | 17 |
-  | 11 | Halves | 8 | 11 | Meltwater | 18 |
-  | 12 | Rejoin | 13 | 12 | High Tide | 20 |
-  | 13 | Two Hands | 14 | | | |
-  | 14 | Light Feet | 13 | | | |
-  | 15 | Keystone | 26 | | | |
+  | | Mustard | Par | Coral | Par | Mint | Par | Night | Par |
+  |---|---|---|---|---|---|---|---|---|
+  | 1 | First Roll | 4 | Sandcastle | 9 | Light Switch | 8 | One Good Press | 9 |
+  | 2 | Stand Up | 5 | Once Around | 12 | Already Open | 9 | Night Skating | 10 |
+  | 3 | The Long Way Round | 6 | No Way Back | 15 | Butterfingers | 12 | Skimming Stones | 12 |
+  | 4 | Narrow Way | 11 | Low Tide | 16 | Tiptoe | 14 | Stepping Softly | 14 |
+  | 5 | Glass | 6 | After You | 15 | Seesaw | 13 | Backstop | 13 |
+  | 6 | Thin Ice | 10 | Slide | 8 | Nothing Happened | 16 | Snowflake | 14 |
+  | 7 | First Bridge | 6 | Slippery Edge | 15 | Airlock | 17 | Running Out | 14 |
+  | 8 | Heavy Step | 10 | Frosted Glass | 15 | Glass Floor | 15 | Heavy Landing | 15 |
+  | 9 | In Order | 16 | Icy Ledges | 18 | Doorman | 15 | Burning Bridges | 17 |
+  | 10 | Glasshouse | 15 | Long Glide | 17 | Behind You | 17 | Last Foothold | 16 |
+  | 11 | Halves | 8 | Meltwater | 18 | Combination | 19 | Two Roads | 18 |
+  | 12 | Rejoin | 13 | High Tide | 20 | Trading Places | 19 | Back to Square One | 18 |
+  | 13 | Two Hands | 14 |  |  | Featherweight | 17 | Lantern Glass | 18 |
+  | 14 | Light Feet | 13 |  |  | There and Back | 20 | Stay Put | 20 |
+  | 15 | Keystone | 26 |  |  | Change of Heart | 25 | First Light | 25 |
 
 - **Every level is proven fair.** A breadth-first solver checks each one: the stored solution wins at exactly par,
   the number of shortest solutions matches the design, and every documented wrong turn fails the way it should.
@@ -93,10 +97,12 @@ and bring the halves back together. Falls are a soft rewind, never a game over.
   undos, hints and time, per attempt and for life. The result card shows the short version; "Details" shows the rest.
 - **Soft by design.** Procedural shader textures (stone tiles, clay brick, frosted glass, wooden beams, a brass rim), soft warm
   shadows and depth haze; a soft thock on every landing, a ringing goal, and a generative ambient pad.
-- **Reasons to come back.** Three medals per level (solved, at par, flawless), 20 achievements, and a daily puzzle with a streak
-  and a line to share. Close the game mid-level and Continue puts you back on the same move.
+- **Reasons to come back.** Every level has its own badge, and it gets better: solved, at par, flawless. Every first solve lays a piece of
+  a house on your street, and the last one of all plays the ending. Badges and achievements live in the
+  badge album, medals open new bricks and trails, and there is a daily puzzle with a streak, a
+  line to share and a reminder if you want one. Close the game mid-level and Continue puts you back on the same move.
 - **Help in steps.** A hint shows the next move, and "Watch best route" plays a shortest solution. Hold undo to rewind.
-- **Dress the brick.** Nine skins to earn, each with its own sound, and four themes: Mustard, Coral, Mint and Night.
+- **Dress the brick.** Fifteen skins to earn, each with its own sound, six trails, and four themes: Mustard, Coral, Mint and Night.
 - **Make your own levels.** The editor tells you as you build whether the level can be solved, its par and how many shortest
   routes it has. Share it as a short code or a link.
 - **Photo mode.** Turn the board, zoom, pick a filter, save the picture.
@@ -115,7 +121,7 @@ Nothing native is built locally.
 
 **Updates happen inside the app.** When a new version is out, Bricked tells you on the main menu (or tap Settings › About ›
 Check now), downloads the new files, checks that they are signed with its own key, and reloads. No switches, no installer, and your progress
-stays. Versions before 0.3.1 can't do this yet, so install this one by hand. A rare bigger change may need a new APK.
+stays. A rare bigger change needs a new APK, and 0.4.0 is one: install it once by hand, over the version you have.
 
 ## Building from source
 
@@ -149,8 +155,8 @@ src/render/    orthographic iso camera, three-tone shading, procedural textures,
 src/anim/      frame-rate-independent damping, tweens and springs
 src/audio/     Web Audio synthesis: thocks, chimes, the goal ring, generative ambient pad
 src/app/       level controller (input, swipe diagonals, ghost, undo, hints), platform bridges (haptics, storage)
-src/ui/        menu, chapter map, HUD, pause, settings, stats, achievements, wardrobe, level editor, photo mode, tile guide, coach
-levels/        one JSON file per level, with its par, solution and decoys (Coral in levels/chapter2/)
+src/ui/        menu, chapter map, HUD, pause, settings, stats, badge album, gifts, wardrobe, the street and the ending, level editor, photo mode, tile guide, coach
+levels/        one JSON file per level, with its par, solution and decoys (Coral, Mint and Night in levels/chapter2/ to chapter4/)
 tools/         the level checker's command line, the icon maker
 tests/         rule truth tables and edge cases, every level solved at par
 ```
@@ -163,16 +169,17 @@ solutions (§8), the decision log (§16), Chapter 2 (§26) and the level checker
 | | |
 |---|---|
 | v0.1.0 | Chapter 1 (15 levels), glass, soft and firm plates, bridges, split and rejoin, soft rewind and Classic mode, hints and the stuck nudge, tile guide and coach, counters and stats, the "Level complete" moment |
+| v0.4.0 | Chapters 3 "Mint" and 4 "Night" (30 levels), a street that grows with every solve, a badge for every level and the badge album, the ending, a gentler first two minutes, a tune per chapter, six more skins and five trails, buttons that sink, a daily reminder, and progress kept by Android's backup |
 | v0.3.2 | One more brick fact, and the first update delivered inside the app |
 | v0.3.1 | Updates load inside the app in seconds, with nothing to install |
 | v0.3.0 | Updates from inside the app, and livelier words all over: greetings, true brick facts, and a result card that notices how you played |
 | v0.2.0 | Chapter 2 "Coral" (12 levels, sandstone and ice), main menu and chapter maps, medals, achievements, daily puzzle, skins and themes, level editor with share codes, photo mode, full settings, the web version, and the level checker |
-| Next | Playtest feedback on both chapters |
+| Next | Feedback from friends who play it |
 
 ## Credits
 
-- Everything (geometry, shaders, textures, sound, music) is generated in code in this repository. No image or audio assets.
+- Everything (geometry, shaders, textures, sound, music) is generated in code in this repository. No image or audio assets. The pictures in `media/` are drawn by the game too.
 - Font: [Outfit](https://fonts.google.com/specimen/Outfit) by Rodrigo Fuenzalida (SIL Open Font License 1.1), bundled for offline play.
 - Rendering: [three.js](https://threejs.org) (MIT). App shell: [Capacitor](https://capacitorjs.com) (MIT).
-- Gameplay from the classic rolling-block puzzle genre; the tile set, rules and all 27 levels are original designs.
+- Gameplay from the classic rolling-block puzzle genre; the tile set, rules and all 57 levels are original designs.
 - Look, feel and structure from [Seamline](https://github.com/Sayandeep1013/Seamline), its sister game.

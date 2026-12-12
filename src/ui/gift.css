@@ -1,0 +1,29 @@
+/* A gift (gift.ts): the parcel and what was in it are on the canvas, the words and the two buttons are here. */
+.gift-words, .gift-go { position: absolute; left: 20px; right: 20px; text-align: center; color: var(--ink); }
+.gift-words { top: 62%; }
+.gift-words > * { margin: 0; opacity: 0; transform: translateY(8px); transition: opacity 260ms ease, transform 360ms var(--ease-out); }
+.gift.said .gift-words > * { opacity: 1; transform: none; }
+.gift.said .gift-words > :nth-child(2) { transition-delay: 60ms; }
+.gift.said .gift-words > :nth-child(3) { transition-delay: 140ms; }
+.gift-words p { font-size: calc(16px * var(--ts)); line-height: 1.4; color: var(--ink-soft); }
+.gift-words h2 { margin: 2px 0 6px; font-weight: 400; font-size: calc(32px * var(--ts)); letter-spacing: 0.04em; line-height: 1.15; }
+.gift-words .gift-blurb { max-width: 32ch; margin-inline: auto; text-wrap: balance; }
+.gift-go {
+  bottom: calc(var(--safe-b) + 28px);
+  display: flex; justify-content: center; gap: 12px;
+  opacity: 0; transition: opacity 240ms ease;
+}
+.gift-go .pn-btn { flex: 1; max-width: 170px; min-height: 54px; font-size: calc(16px * var(--ts)); }
+.gift.asked .gift-go { opacity: 1; }
+.gift.out .gift-words, .gift.out .gift-go { opacity: 0; transition: opacity 200ms ease; }
+
+/* Sideways: the gift on the left, the rest on the right. */
+.gift.side .gift-words, .gift.side .gift-go { left: 52%; right: calc(var(--safe-r) + 20px); }
+.gift.side .gift-words { top: auto; bottom: calc(50% - 20px); }
+.gift.side .gift-go { bottom: auto; top: calc(50% + 48px); }
+.gift.rm .gift-words > * { transform: none; transition: opacity 240ms ease !important; }
+@media (max-height: 620px) and (orientation: portrait) {
+  .gift-words { top: 60%; }
+  .gift-words h2 { margin-bottom: 2px; font-size: calc(28px * var(--ts)); }
+  .gift-go { bottom: calc(var(--safe-b) + 14px); }
+}

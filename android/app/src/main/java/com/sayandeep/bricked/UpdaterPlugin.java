@@ -45,7 +45,7 @@ import java.util.concurrent.Executors;
 @CapacitorPlugin(name = "Updater")
 public class UpdaterPlugin extends Plugin {
     /** Raise this together with NATIVE_LEVEL in src/core/release.ts when the game needs new Android code. */
-    static final int NATIVE_LEVEL = 1;
+    static final int NATIVE_LEVEL = 2;
 
     private static final String RELEASES = "https://github.com/Sayandeep1013/Bricked/releases/download/";
     private static final long MAX_BYTES = 100L * 1024 * 1024;

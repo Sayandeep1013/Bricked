@@ -175,7 +175,7 @@ export class Board {
     const slabG = this.keep(slab());
     const glassEdges = this.keep(new THREE.EdgesGeometry(slabG));
     const softG = this.keep(button(0.245, 0.262, 0.034));
-    const grooveG = this.keep(new THREE.RingGeometry(0.262, 0.305, 40).rotateX(-Math.PI / 2));
+    const grooveG = this.keep(new THREE.RingGeometry(0.262, 0.305, 8, 1, Math.PI / 8).rotateX(-Math.PI / 2));
     const firmG = this.keep(frustum(0.74, 0.66, 0.09));
     const socketG = this.keep(squareFrame(0.84, 0.75));
     const markerG = this.keep(squareFrame(BRICK_W, BRICK_W - 0.06));
@@ -305,7 +305,7 @@ export class Board {
     // keeps a dashed outline while the beam is not fully in, and corner pins in the bridge's accent.
     const dashG = this.keep(dashedSquare(0.88, 0.032));
     const pinG = this.keep(mergeShapes([[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([sx, sz]) =>
-      disc(0.034, 0.022, 12).translate(sx * 0.44, 0, sz * 0.44))));
+      disc(0.036, 0.022, 4).translate(sx * 0.44, 0, sz * 0.44))));
     const dashMat = this.decal(p.rail, 0.7, false);
     L.beamIds.forEach((id, bi) => {
       const mat = this.keep(toneMaterial(p.beamTop, p.beamLeft, p.beamRight, { opacity: 1, grain: 'beam' }));

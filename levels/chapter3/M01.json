@@ -1,0 +1,36 @@
+{
+  "id": "M01",
+  "name": "Light Switch",
+  "caption": "One press slides the bridge in. The next slides it out.",
+  "map": [
+    "...##..",
+    "##.##..",
+    "###tAAG",
+    "#S##..."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "t": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false
+  },
+  "par": 8,
+  "solution": "ULDRURRR",
+  "shortest": 1,
+  "decoys": {
+    "over the switch, then turn round in the corner: the second press puts the bridge away": "RURULDR",
+    "straight across without turning round: you reach the bowl lying down and roll past it": "RURRR"
+  }
+}

@@ -21,7 +21,7 @@ export interface MapHandlers {
 
 /* ---------- isometric shapes ---------- */
 const FLAT = 0.577; // height / width of a square seen in true isometric
-const ROUND = 0.2; // how far along each edge a corner starts to curve
+const ROUND = 0.025; // how far along each edge a corner is cut: barely, like a brick
 const f1 = (v: number) => v.toFixed(1);
 
 /** Rounded top face of an isometric square, centred on (cx, cy), `r` = half its width. */

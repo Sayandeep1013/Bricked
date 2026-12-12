@@ -8,11 +8,12 @@ import * as THREE from 'three';
 import { CHAPTERS, LEVELS } from '../levels';
 import { activeTweens, setReducedMotion, updateTweens } from './anim/motion';
 import { Game, type GameSnapshot } from './app/game';
-import { haptic, isNative, setHaptics, setupNative, shareTextNative } from './app/platform';
+import { haptic, isNative, setHaptics, setupNative, shareFile, shareTextNative } from './app/platform';
+import { allowReminders, canRemind, mayRemind, onReminderTap, refreshReminders } from './app/reminder';
 import { registerPwa } from './app/pwa';
 import { canUpdate, checkForUpdate, putOff, updater, wasPutOff } from './app/updates';
 import {
-  type CustomLevel, type ProgressV2, type SettingsV2, exportCode, importCode, loadAll, resetAll, saveProgress, saveSettings,
+  type CustomLevel, type ProgressV2, type SettingsV2, exportCode, importCode, loadAll, mergeProgress, resetAll, saveProgress, saveSettings,
 } from './app/store';
 import { sound } from './audio/sound';
 import { ACHIEVEMENTS, type AttemptEnd, checkAchievements } from './core/achievements';
@@ -26,8 +27,8 @@ import { clearSession, loadSession, saveSession } from './core/session';
 import { solve } from './core/solver';
 import { PALETTES, type ThemeName } from './render/palette';
 import { Stage } from './render/scene';
-import { SKINS } from './render/skins';
-import { AchievementsPage } from './ui/achievements';
+import { SKINS, TRAILS } from './render/skins';
+import { BadgeBook } from './ui/badgeBook';
 import { Coach, CoachDirector } from './ui/coach';
 import { Editor } from './ui/editor';
 import { Guide, type Topic, topicsFor } from './ui/guide';
@@ -43,9 +44,20 @@ import { Scrubber } from './ui/scrubber';
 import { SettingsPage } from './ui/settings';
 import { StatsPage } from './ui/stats';
 import { Toasts } from './ui/toast';
+import { OfferSheet } from './ui/offer';
 import { UpdatePanel } from './ui/update';
 import { Wardrobe } from './ui/wardrobe';
+import { rankOf } from './render/badge';
+import { HOUSE_COUNT, streetFor } from './render/street';
+import { hurryMedals, showMedals } from './ui/ceremony';
+import { showGift } from './ui/gift';
+import { hurryMoment } from './ui/moment';
+import { GIFTS, type Gift, giftsBetween } from './core/rewards';
+import { chapterDone as showChapterDone, playEnding } from './ui/ending';
+import { Home, type HomeInfo, NamePrompt } from './ui/home';
 import { CHAPTER_DONE, fallNote, greeting, resultNote, resultTitle, smallTalk } from './ui/words';
+import { installPress } from './ui/press';
+import './ui/press.css'; // last: it gives depth to the buttons the sheets above lay out
 
 CHAPTERS.forEach((c) => c.levels.forEach(parseLevel)); // fail fast on a broken level
 
@@ -53,7 +65,13 @@ CHAPTERS.forEach((c) => c.levels.forEach(parseLevel)); // fail fast on a broken 
 const ALL_OPEN = import.meta.env.DEV || location.search.includes('all');
 const HOOKS = import.meta.env.DEV || location.search.includes('test');
 /** Chapter 1 levels to solve before the next chapter opens. */
-const CHAPTER_GATE = 10;
+/** Solving two thirds of a chapter opens the next one: 10 of 15, 8 of 12. */
+const gateAfter = (c: number) => Math.ceil((CHAPTERS[c].levels.length * 2) / 3);
+/** How many levels the first visit runs through before it shows the menu. */
+const OPENING = 3;
+/** The achievements whose badges are the chapters' crests. */
+const CRESTS = ['cutting-the-mustard', 'beachcomber', 'mint-condition', 'night-shift'];
+const medalTotal = () => CHAPTERS.reduce((n, c) => n + c.levels.length * 3, 0);
 /** Toasts wait for the result card, so they never land on the win itself. */
 const AWARD_DELAY_MS = 2600;
 const NO_MEDALS: Record<Medal, boolean> = { solved: false, par: false, flawless: false };
@@ -64,9 +82,13 @@ const seenTopics = (): Set<string> => { try { return new Set(JSON.parse(localSto
 const markSeen = (t: Topic[]) => { const s = seenTopics(); t.forEach((x) => s.add(x)); try { localStorage.setItem(SEEN_KEY, JSON.stringify([...s])); } catch { /* private mode */ } };
 const newTileLabel = (id: string) => { const t = topicsFor(id); return t.length ? TOPICS[t[t.length - 1]].title : undefined; };
 
+/** Never opened on this device before. Android's backup brings back progress, but not this note. */
+const VISIT_KEY = 'bricked.visit';
+const firstVisitHere = (() => { try { return localStorage.getItem(VISIT_KEY) === null; } catch { return false; } })();
+
 /** Whole days since the app was last opened (0 on the very first visit); notes today as the new last one. */
 function daysSinceLastVisit(): number {
-  const KEY = 'bricked.visit';
+  const KEY = VISIT_KEY;
   try {
     const before = Number(localStorage.getItem(KEY)) || Date.now();
     localStorage.setItem(KEY, String(Date.now()));
@@ -122,7 +144,7 @@ async function main() {
 
   const isSolved = (id: string) => progress.levels[id]?.medals.solved ?? false;
   const solvedIn = (c: number) => CHAPTERS[c].levels.filter((l) => isSolved(l.id)).length;
-  const chapterOpen = (c: number) => c === 0 || ALL_OPEN || solvedIn(0) >= CHAPTER_GATE || solvedIn(c) > 0;
+  const chapterOpen = (c: number) => c === 0 || ALL_OPEN || solvedIn(c - 1) >= gateAfter(c - 1) || solvedIn(c) > 0;
   // Open: every solved level, plus the first two unsolved ones (so one stuck level never walls you in).
   const unlocked = (c: number, i: number) => {
     const ls = CHAPTERS[c].levels;
@@ -150,25 +172,39 @@ async function main() {
     return null;
   };
 
-  const save = () => { void saveProgress(progress); };
-  const openSkins = () => new Set<string>(SKINS.filter((s) => s.unlock(progress)).map((s) => s.id));
+  const today = () => new Date().toISOString().slice(0, 10);
+  /** Dates the street remembers (§34). Saves from before they were kept borrow them from the achievements. */
+  function keepDates() {
+    const from = (id: string) => progress.achievements[id]?.slice(0, 10);
+    progress.began ??= from('first-roll') ?? today();
+    CHAPTERS.forEach((c, k) => {
+      if (solvedIn(k) === c.levels.length) progress.finished[c.id] ??= from(['cutting-the-mustard', 'beachcomber'][k]) ?? today();
+    });
+  }
+
+  const save = () => { keepDates(); void saveProgress(progress); };
+  /** Skins and trails the player may wear. Their ids never collide. */
+  const openSkins = () => new Set<string>([...SKINS, ...TRAILS].filter((s) => s.unlock(progress)).map((s) => s.id));
   /** Achievements the player has already looked at (the menu badges the rest). */
   let seenAchievements = Object.keys(progress.achievements).length;
 
   /** Unlock whatever was just earned, and say so. `skinsBefore` = openSkins() before the progress changed. */
-  function award(end: AttemptEnd | null, skinsBefore: Set<string>, delay = 0) {
+  function award(end: AttemptEnd | null, skinsBefore: Set<string>, delay = 0, after: Promise<void> = Promise.resolve(), gifts: readonly Gift[] = []) {
     const earned = checkAchievements(progress, end);
     for (const id of earned) progress.achievements[id] = new Date().toISOString();
-    const skins = SKINS.filter((s) => !skinsBefore.has(s.id) && s.unlock(progress));
-    if (!earned.length && !skins.length) return;
-    setTimeout(() => {
+    const opened = (id: string) => gifts.some((g) => g.id === id); // shown as a gift: no toast as well
+    const skins = SKINS.filter((s) => !skinsBefore.has(s.id) && s.unlock(progress) && !opened(s.id));
+    const trails = TRAILS.filter((s) => !skinsBefore.has(s.id) && s.unlock(progress) && !opened(s.id));
+    if (!earned.length && !skins.length && !trails.length) return;
+    void after.then(() => setTimeout(() => {
       sound.achievement();
       for (const id of earned) {
         const a = ACHIEVEMENTS.find((x) => x.id === id);
         if (a) toasts.push({ title: a.title, text: a.blurb });
       }
       for (const s of skins) toasts.push({ title: `New skin: ${s.name}`, text: `${s.blurb} It’s in the Wardrobe.` });
-    }, delay);
+      for (const s of trails) toasts.push({ title: `New trail: ${s.name}`, text: `${s.blurb} It’s in the Wardrobe.` });
+    }, delay));
   }
 
   /** The saved attempt is being given up for good: its falls, undos and minutes still count. */
@@ -219,7 +255,7 @@ async function main() {
     stage.resize(); // the board makes room for the pad
   }
   const liveOptions = () => ({
-    trail: settings.trail, faces: !settings.highContrast, ghost: settings.ghost, sensitivity: settings.sensitivity,
+    trail: settings.trail, trailStyle: settings.trailStyle, faces: !settings.highContrast, ghost: settings.ghost, sensitivity: settings.sensitivity,
     input: settings.input, skin: settings.skin, classic: settings.classic,
   });
 
@@ -238,11 +274,15 @@ async function main() {
     // Sliders fire on every step: write once they settle.
     clearTimeout(settingsTimer);
     settingsTimer = window.setTimeout(() => { void saveSettings(settings); }, 300);
+    if (next.reminder !== before.reminder || next.reminderAt !== before.reminderAt) void refreshReminders(settings, progress);
   }
 
   // ---------------------------------------------------------------- the live level
 
   const keepSession = (s: GameSnapshot) => saveSession({ ref: now.ref, ...s, savedAt: new Date().toISOString() });
+
+  /** Each theme has its own track; it plays softer behind the menus. */
+  const tune = () => sound.setTrack(themeFor(now.theme), ui.screen === 'hud' ? 'play' : 'menu');
 
   function load(t: Target, resume?: GameSnapshot) {
     const wasPlaying = game?.enabled ?? false;
@@ -251,6 +291,7 @@ async function main() {
     applyTheme(themeFor(t.theme));
     ui.setLevel(t.label, t.def.name, t.def.par);
     sound.startMelody(t.ref);
+    tune();
     let lastNote = resume?.moves.length ?? 0;
     hintReady = false;
     let falls = resume?.counters.falls ?? 0;
@@ -297,7 +338,8 @@ async function main() {
       ui.showResult(moves, par, c, false, null, { medals: got, newMedals: [], nextLabel: 'Back to the editor', ...words(null) });
       return;
     }
-    const skins = openSkins();
+    const skins = openSkins(), medalsBefore = medalCount(progress);
+    const crests = CHAPTERS.map((_, k) => wholeChapter(k));
     let had = NO_MEDALS, medals = got, prevBest: number | null = null, chapterDone = false;
     let extra: { share?: string; streak?: number; nextLabel?: string; lastInChapter?: boolean } = {};
     if (t.kind === 'chapter') {
@@ -326,16 +368,154 @@ async function main() {
       extra = { nextLabel: 'My levels' };
     }
     addInto(progress.totals, c);
+    const medalsNow = medalCount(progress), gifts = giftsBetween(medalsBefore, medalsNow);
+    let cardUp = () => {};
+    const shown = new Promise<void>((done) => { cardUp = done; });
     award({
       kind: 'win', ref: t.ref, facts, counters: c, time: c.time, firstMoveFell: game.firstMoveFell, hour: new Date().getHours(),
-    }, skins, AWARD_DELAY_MS);
+    }, skins, isOpening(t) && !had.solved ? 150 : AWARD_DELAY_MS, shown, gifts);
     save();
     clearSession();
+    if (t.kind === 'daily') void refreshReminders(settings, progress);
     const newMedals = (['solved', 'par', 'flawless'] as Medal[]).filter((m) => medals[m] && !had[m]);
-    ui.showResult(moves, par, c, chapterDone, prevBest, {
-      medals, newMedals, ...extra, ...words(prevBest),
+    const card = (quick = false) => { if (!gifts.length) cardUp(); ui.showResult(moves, par, c, chapterDone, prevBest, {
+      medals, newMedals: quick ? [] : newMedals, quick, ...extra, ...words(prevBest),
       ...(chapterDone && t.kind === 'chapter' ? { note: CHAPTER_DONE[CHAPTERS[t.chapter].name] } : {}),
+      ...(t.kind === 'chapter' ? {
+        badge: { rank: rankOf(t.index, CHAPTERS[t.chapter].levels.length), levelId: t.ref, levelName: t.def.name, chapter: t.chapter },
+        gift: { before: medalsBefore, now: medalsNow, open: gifts.length ? () => openGifts(gifts).then(cardUp) : undefined },
+      } : {}),
+    }); };
+    if (t.kind === 'chapter' && newMedals.length) {
+      // After the ending there is nothing to press Next for: the menu, with the street finished.
+      const next = chapterDone && streetBuilt() ? toMenu : !had.solved && isOpening(t) ? opening(t) : null;
+      void celebrate(t, had, medals, crests, chapterDone).catch((e) => console.error(e)).then(() => {
+        if (next) { held.push({ gifts, tell: cardUp }); next(); } else card(true);
+      });
+    } else card();
+  }
+
+  // ---------------------------------------------------------------- the first two minutes (GAME_PLAN §39)
+
+  /** The first three levels, met for the first time, run into each other: no cards, no menu in between. */
+  // News of achievements and skins waits for the menu: in the opening levels it would cover the one line that matters.
+  const held: { gifts: readonly Gift[]; tell: () => void }[] = [];
+  /** What the medals won, one after another, and worn at once if the player likes. */
+  async function openGifts(gifts: readonly Gift[]) {
+    for (const gift of gifts) {
+      hurryStreet = () => { hurryMoment(); };
+      try {
+        if (!(await showGift({ root, stage, gift, skin: settings.skin }))) continue;
+        changeSettings(gift.kind === 'skin' ? { ...settings, skin: gift.id as SettingsV2['skin'] } : { ...settings, trailStyle: gift.id as SettingsV2['trailStyle'], trail: true });
+      } finally { hurryStreet = null; }
+    }
+  }
+  const isOpening = (t: Target) => t.kind === 'chapter' && t.chapter === 0 && t.index < OPENING;
+  /** What comes after one of them instead of the result card: the next level, or the menu for the first time. */
+  const opening = (t: Target) => () => {
+    if (t.index + 1 < OPENING) void start(chapterTarget(0, t.index + 1)!, { leaveFirst: true });
+    else toMenu();
+  };
+
+  /** A crest's medals: the whole chapter solved, all at par, all flawless. */
+  function wholeChapter(k: number): Record<Medal, boolean> {
+    const all = (m: Medal) => CHAPTERS[k].levels.every((l) => progress.levels[l.id]?.medals[m]);
+    return { solved: all('solved'), par: all('par'), flawless: all('flawless') };
+  }
+  const everyOne = (list: Record<Medal, boolean>[]) => {
+    const all = (m: Medal) => CHAPTERS.length === HOUSE_COUNT && list.every((c) => c[m]);
+    return { solved: all('solved'), par: all('par'), flawless: all('flawless') };
+  };
+
+  /**
+   * What a level gives, one thing after another: its badge, the piece of the house, the chapter's crest,
+   * and after the very last level the ending and the Head Brick. Everything is already saved when this
+   * starts, so nothing is lost if the app is closed half way.
+   */
+  async function celebrate(t: Target, had: Record<Medal, boolean>, won: Record<Medal, boolean>, before: Record<Medal, boolean>[], roof: boolean) {
+    const k = t.chapter, after = CHAPTERS.map((_, i) => wholeChapter(i)), all = roof && streetBuilt();
+    root.dataset.street = '';
+    hurryStreet = () => { hurryMedals(); };
+    const crest = () => showMedals({
+      root, stage, badge: { rank: 'crest', levelId: CRESTS[k], levelName: CHAPTERS[k].name, chapter: k }, had: before[k], now: after[k],
     });
+    try {
+      await showMedals({
+        root, stage, badge: { rank: rankOf(t.index, CHAPTERS[k].levels.length), levelId: t.ref, levelName: t.def.name, chapter: k }, had, now: won,
+      });
+      if (all) await crest(); // before the last roof: nothing comes between that and the ending
+      if (!had.solved) await layPiece(k, roof);
+      hurryStreet = () => { hurryMedals(); };
+      if (!all) await crest();
+      await showMedals({ root, stage, badge: { rank: 'head', levelId: 'brick-by-brick', levelName: 'Brick by Brick', chapter: k }, had: everyOne(before), now: everyOne(after) });
+    } finally {
+      hurryStreet = null;
+      stage.overlay = null;
+      delete root.dataset.street;
+    }
+  }
+
+  // ---------------------------------------------------------------- the street (GAME_PLAN §34, §35)
+
+  const houses = () => Array.from({ length: HOUSE_COUNT }, (_, k) => {
+    const c = CHAPTERS[k];
+    return { solved: c ? solvedIn(k) : 0, total: c?.levels.length ?? 15, finished: (c && progress.finished[c.id]) ?? null };
+  });
+  const streetState = () => {
+    const h = houses();
+    return { theme: themeFor(now.theme), skin: settings.skin, counts: h.map((x) => x.solved), total: h.map((x) => x.total) };
+  };
+  const streetBuilt = () => houses().every((h) => h.solved >= h.total);
+  const homeInfo = (): HomeInfo => ({
+    theme: themeFor(now.theme), skin: settings.skin, name: progress.brickName, began: progress.began, houses: houses(),
+  });
+  const ending = (keepStreet: boolean) => playEnding({
+    root, stage, street: streetState(), keepStreet,
+    numbers: {
+      name: progress.brickName, began: progress.began, levels: CHAPTERS.reduce((n, c) => n + c.levels.length, 0),
+      rolls: progress.totals.rolls + progress.totals.steps, falls: progress.totals.falls, seconds: progress.totals.time,
+      medals: medalCount(progress), totalMedals: medalTotal(),
+    },
+  });
+
+  /** While set, the street has the screen: a tap or Back only hurries it along. */
+  let hurryStreet: (() => void) | null = null;
+  /**
+   * A level solved for the first time lays a piece of its house; the last one of a chapter puts the roof
+   * on, and the last one of all plays the ending. Everything is already saved when this starts.
+   */
+  async function layPiece(chapter: number, roof: boolean) {
+    const tap = document.createElement('div');
+    tap.className = 'street-tap';
+    root.append(tap);
+    try {
+      if (roof) {
+        hurryStreet = () => {}; // it has words of its own, and takes its own taps
+        const s = streetState(), all = streetBuilt(), lastHouse = chapter >= HOUSE_COUNT - 1;
+        await showChapterDone({ root, stage, street: s, chapter, line: CHAPTER_DONE[CHAPTERS[chapter].name] });
+        if (all) await ending(false);
+        else if (lastHouse) await streetFor(s).leave(); // it stays up for an ending that isn't due yet
+      } else {
+        const s = streetFor(streetState()), n = solvedIn(chapter);
+        hurryStreet = () => s.hurry();
+        tap.addEventListener('pointerdown', () => s.hurry());
+        s.showMissing(false);
+        stage.overlay = s;
+        void s.focus(chapter, false);
+        await s.enter();
+        await s.lay(chapter, n - 1);
+        await s.leave();
+      }
+      // Asked once, when there is something to show for it.
+      if (progress.brickName === null && CHAPTERS.reduce((n, _, k) => n + solvedIn(k), 0) >= 3) {
+        tap.remove();
+        progress.brickName = await names.ask('', themeFor(now.theme));
+        save();
+      }
+    } finally {
+      stage.overlay = null;
+      tap.remove();
+    }
   }
 
   /** Load a level and hand it to the player: any new-tile cards, the intro title, then play. */
@@ -354,6 +534,7 @@ async function main() {
     load(t, opts.resume);
     ui.hideResult();
     ui.show('hud');
+    tune();
     if (opts.resume) { game.enabled = true; director.start(t.ref); return; }
     const g = game;
     const play = () => {
@@ -366,7 +547,9 @@ async function main() {
         director.start(t.ref);
       }, 1300);
     };
-    const fresh = t.kind === 'chapter' ? topicsFor(t.ref).filter((x) => !seenTopics().has(x)) : [];
+    let fresh = t.kind === 'chapter' ? topicsFor(t.ref).filter((x) => !seenTopics().has(x)) : [];
+    // The opening levels teach by doing; their cards wait in the guide.
+    if (isOpening(t)) { markSeen(fresh); fresh = []; }
     if (fresh.length) guide.introduce(fresh, () => { markSeen(fresh); if (ui.screen === 'hud' && game === g) play(); });
     else play();
   }
@@ -393,6 +576,7 @@ async function main() {
     ui.hideResult();
     ui.tip(null);
     ui.show('none');
+    tune();
   }
   /** Back to playing, if the level is what's on screen and nothing covers it. */
   function resumePlay() {
@@ -406,7 +590,7 @@ async function main() {
     if (greeted) return smallTalk();
     greeted = true;
     return greeting({
-      solved: Object.keys(progress.levels).length, medals: medalCount(progress), totalMedals: CHAPTERS.reduce((n, c) => n + c.levels.length * 3, 0),
+      solved: Object.keys(progress.levels).length, medals: medalCount(progress), totalMedals: medalTotal(),
       streak: currentStreak(progress.daily), hour: new Date().getHours(), daysAway,
     });
   }
@@ -419,13 +603,56 @@ async function main() {
       dailySolved: dailyDate(dailyRef()) in progress.daily.results,
       streak: currentStreak(progress.daily),
       medals: medalCount(progress),
-      totalMedals: CHAPTERS.reduce((n, c) => n + c.levels.length * 3, 0),
+      totalMedals: medalTotal(),
       newAchievements: Math.max(0, Object.keys(progress.achievements).length - seenAchievements),
+      built: houses().reduce((n, h) => n + h.solved, 0) / houses().reduce((n, h) => n + h.total, 0),
       update: waiting !== null,
       line: menuLine,
     });
   }
-  function toMenu() { leaveHud(); refreshMenu(); offerUpdate(); }
+  function toMenu() { leaveHud(); refreshMenu(); void openHeld().then(() => { offerUpdate(); void offerReminder(); }); }
+  /** Every gift first, and only then the news, which would cover them. */
+  async function openHeld() {
+    const all = held.splice(0);
+    await openGifts(all.flatMap((h) => h.gifts)).catch((e) => console.error(e));
+    for (const h of all) h.tell();
+  }
+
+  // ---------------------------------------------------------------- reminder and backup (GAME_PLAN §38)
+
+  const offer = new OfferSheet(root);
+  const ASKED_KEY = 'bricked.reminder.asked';
+  /** Once, after the second daily ever solved: by then the player knows whether they like them. */
+  async function offerReminder() {
+    if (!canRemind || settings.reminder || Object.keys(progress.daily.results).length < 2) return;
+    if (!menu.visible || Overlay.anyOpen || guide.isOpen || localStorage.getItem(ASKED_KEY)) return;
+    localStorage.setItem(ASKED_KEY, '1');
+    const yes = await offer.ask({
+      small: 'Daily puzzle', title: 'Shall I knock tomorrow?',
+      text: 'One quiet notification a day, around seven in the evening. Never once you’ve solved it. You can change the time in Settings.',
+      no: 'No, thanks', yes: 'Yes, please',
+    });
+    if (!yes) return;
+    if (await allowReminders()) {
+      changeSettings({ ...settings, reminder: true });
+      toasts.push({ title: 'See you tomorrow', text: 'The time is in Settings, if seven doesn’t suit you.' });
+    } else toasts.push({ title: 'Notifications are off', text: 'You can allow them for Bricked in your phone’s settings.' });
+  }
+
+  /** A new phone, and Android brought everything along: say so, and don't explain tiles they already know. */
+  function greetRestored() {
+    const known = Object.keys(progress.levels);
+    if (!isNative || !firstVisitHere || !known.length) return;
+    markSeen(known.flatMap((id) => topicsFor(id)));
+    toasts.push({ title: 'Welcome back', text: 'Everything came with you: your medals, levels and settings.' });
+  }
+
+  /** Medals from before there were gifts for them: say once that the wardrobe has filled up. */
+  function greetWardrobe() {
+    const KEY = 'bricked.gifts.told', late = GIFTS.filter((g) => g.medals <= medalCount(progress) && g.medals >= 30 && g.id !== 'gold').length;
+    try { if (localStorage.getItem(KEY)) return; localStorage.setItem(KEY, '1'); } catch { return; }
+    if (late && !firstVisitHere) toasts.push({ title: late > 1 ? `${late} gifts were waiting` : 'A gift was waiting', text: 'You earned the medals long ago. It’s all in the Wardrobe.' });
+  }
 
   // ---------------------------------------------------------------- updates (GAME_PLAN §30)
 
@@ -439,10 +666,12 @@ async function main() {
   }
   /** Opens by itself only on the main menu, never over a level, and once per version. */
   function offerUpdate() {
-    if (!waiting || !menu.visible || Overlay.anyOpen || guide.isOpen || updatePanel.visible) return;
+    if (!waiting || hurryStreet || !menu.visible || Overlay.anyOpen || guide.isOpen || updatePanel.visible) return;
     if (!wasPutOff(waiting.version)) updatePanel.show(waiting);
   }
   const autoUpdate = () => { if (settings.updates) void lookForUpdate().then(offerUpdate); };
+
+  function toHome() { leaveHud(); home.show(homeInfo()); }
 
   function toMap() {
     leaveHud();
@@ -450,7 +679,7 @@ async function main() {
     const chapters: ChapterInfo[] = CHAPTERS.map((c, k) => ({
       name: c.name,
       theme: themeFor(c.theme),
-      locked: chapterOpen(k) ? undefined : `Solve ${CHAPTER_GATE - solvedIn(0)} more in ${CHAPTERS[0].name} to open ${c.name}`,
+      locked: chapterOpen(k) ? undefined : `Solve ${gateAfter(k - 1) - solvedIn(k - 1)} more in ${CHAPTERS[k - 1].name} to open ${c.name}`,
       stones: c.levels.map((l, i) => ({
         id: l.id, index: i, name: l.name, medals: progress.levels[l.id]?.medals ?? null,
         unlocked: unlocked(k, i), current: k === at.chapter && i === at.index, newTile: newTileLabel(l.id),
@@ -481,6 +710,8 @@ async function main() {
   }
 
   function pauseLevel(ask = false) {
+    if (hurryStreet) { hurryStreet(); return; }
+    if (game.landing) return;
     if (ui.resultUp) { leaveLevel(); return; }
     game.enabled = false;
     pause.show(now.def.name, { confirmLeave: ask || settings.confirmLeave, ask });
@@ -531,6 +762,22 @@ async function main() {
     return false;
   }
 
+  let reminded = false;
+  /** The player came in by tapping the daily reminder: today's puzzle, over whatever was open. */
+  function openReminded() {
+    if (ui.screen === 'title') { reminded = true; return; } // the first tap starts the sound, and opens it (onBegin)
+    // Not over a badge, a gift or the ending, nor over work that isn't saved. The menu marks the daily anyway.
+    if (hurryStreet || game.landing || editor.visible || updatePanel.visible || !playableDailies().length) return;
+    const go = () => {
+      if (guide.isOpen) guide.close();
+      for (let i = 0; i < 9 && Overlay.anyOpen; i++) Overlay.closeTop();
+      open(dailyTarget(dailyRef()));
+    };
+    if (photo.active) photo.back();
+    if (home.visible) void home.hide().then(go);
+    else go();
+  }
+
   async function share(text: string) {
     if (isNative && await shareTextNative(text) !== 'failed') return;
     try {
@@ -547,8 +794,8 @@ async function main() {
   // ---------------------------------------------------------------- build the screens
 
   const ui = new Ui(root, {
-    onBegin: () => { sound.unlock(); sound.startPad(); if (!playLink()) toMenu(); },
-    onBack: () => { if (settings.confirmLeave && !ui.resultUp && game.timeline() > 0) pauseLevel(true); else leaveLevel(); },
+    onBegin: () => { sound.unlock(); sound.startPad(); if (reminded && playableDailies().length) open(dailyTarget(dailyRef())); else if (!playLink()) { if (Object.keys(progress.levels).length || loadSession()) toMenu(); else void start(chapterTarget(0, 0)!); } greetRestored(); greetWardrobe(); },
+    onBack: () => { if (game.landing) return; if (settings.confirmLeave && !ui.resultUp && game.timeline() > 0) pauseLevel(true); else leaveLevel(); },
     onPause: () => pauseLevel(),
     onUndo: () => game.undo(),
     onScrubStart: () => {
@@ -568,7 +815,7 @@ async function main() {
     },
     onShare: (text) => { void share(text); },
     onGuide: openGuide,
-  });
+  }, stage.renderer);
   const menu = new Menu(root, {
     onContinue: () => { const s = loadSession(); open((s && findTarget(s.ref)) ?? frontier()); },
     onPlay: () => open(frontier()),
@@ -578,12 +825,19 @@ async function main() {
       const days = playableDailies();
       open(dailyTarget(days.find((r) => !(dailyDate(r) in progress.daily.results)) ?? days[0]));
     },
+    onHome: toHome,
     onCreate: toMyLevels,
     onSettings: openSettings,
     onStats: () => stats.show(progress, CHAPTERS.map((c) => ({ name: c.name, levels: c.levels }))),
-    onAchievements: () => { seenAchievements = Object.keys(progress.achievements).length; achievements.show(progress); },
-    onWardrobe: () => wardrobe.show(progress, settings.skin),
+    onAchievements: () => { seenAchievements = Object.keys(progress.achievements).length; badges.show(progress); },
+    onWardrobe: () => wardrobe.show(progress, settings.skin, settings.trail ? settings.trailStyle : null),
     onGuide: openGuide,
+  });
+  const names = new NamePrompt(root);
+  const home: Home = new Home(root, stage, {
+    onBack: () => { void home.hide().then(toMenu); },
+    onRename: (name) => { progress.brickName = name; save(); },
+    onWatchEnding: () => { void home.hide(true).then(() => ending(true)).then(() => home.show(homeInfo())); },
   });
   const map = new ChapterMap(root, { onPick: (c, i) => open(chapterTarget(c, i)), onBack: toMenu });
   const myLevels = new MyLevels(root, {
@@ -628,7 +882,15 @@ async function main() {
   const settingsPage = new SettingsPage(root, {
     onChange: changeSettings,
     onExport: () => exportCode(progress, settings),
-    onImport: (code) => { const r = importCode(code); if (r) replaceAll(r); return !!r; },
+    onImport: (code) => {
+      const r = importCode(code);
+      if (!r) return false;
+      const fresh = !Object.keys(progress.levels).length; // a new phone takes the settings too
+      replaceAll({ settings: fresh ? r.settings : settings, progress: mergeProgress(progress, r.progress) });
+      return true;
+    },
+    onSaveCopy: () => shareFile(exportCode(progress, settings), `bricked-${new Date().toISOString().slice(0, 10)}.txt`),
+    onRemind: allowReminders,
     onReset: () => { clearSession(); void resetAll().then(replaceAll); },
     onClose: () => { settingsPage.hide(); resumePlay(); },
     onCheckUpdate: async () => {
@@ -643,9 +905,10 @@ async function main() {
     onClose: () => { if (menu.visible) refreshMenu(); },
   });
   const stats = new StatsPage(root, { onClose: () => stats.hide() });
-  const achievements = new AchievementsPage(root, { onClose: () => { achievements.hide(); if (menu.visible) refreshMenu(); } });
+  const badges = new BadgeBook(root, stage, { onBack: () => { badges.hide(); if (menu.visible) refreshMenu(); } });
   const wardrobe = new Wardrobe(root, {
     onPick: (skin) => changeSettings({ ...settings, skin }),
+    onPickTrail: (trailStyle) => changeSettings({ ...settings, trailStyle, trail: true }),
     onClose: () => wardrobe.hide(),
   });
   const photo = new PhotoMode(root, () => stage, {
@@ -668,6 +931,7 @@ async function main() {
     ({ settings, progress } = d);
     seenAchievements = Object.keys(progress.achievements).length;
     clearSession(); // it belonged to the old progress
+    if (Object.keys(progress.levels).length) keepDates();
     void saveProgress(progress);
     void saveSettings(settings);
     applySettings();
@@ -678,7 +942,9 @@ async function main() {
 
   // ---------------------------------------------------------------- start up
 
+  installPress();
   applySettings();
+  if (Object.keys(progress.levels).length) keepDates(); // a save from before the street has none yet
   // Behind the title: the level in progress, or the first unsolved one, idling.
   const last = loadSession();
   const lastTarget = last?.moves ? findTarget(last.ref) : null;
@@ -690,12 +956,14 @@ async function main() {
     const at = now.kind === 'test' ? null : game.snapshot();
     if (at?.moves && ui.screen === 'hud') keepSession(at);
     void saveSettings(settings);
+    void refreshReminders(settings, progress);
   };
   await setupNative(
     () => {
       if (photo.active) { photo.back(); return true; }
       if (guide.isOpen) { guide.close(); return true; }
       if (Overlay.closeTop()) return true;
+      if (hurryStreet) { hurryStreet(); return true; }
       if (editor.visible) { editor.back(); return true; }
       if (myLevels.back()) return true;
       if (map.visible) { toMenu(); return true; }
@@ -706,6 +974,10 @@ async function main() {
     () => { sound.suspend(false); autoUpdate(); },
   );
   autoUpdate();
+  onReminderTap(openReminded);
+  // Permission taken away, or a new phone that never gave it: the switch should say what is true.
+  if (settings.reminder && canRemind && !(await mayRemind())) changeSettings({ ...settings, reminder: false });
+  else void refreshReminders(settings, progress);
 
   // Audio may be interrupted (calls, other apps): any later touch or key resumes it. Safe to repeat.
   const wake = () => sound.unlock();
@@ -732,7 +1004,7 @@ async function main() {
   document.addEventListener('visibilitychange', () => { lastFrame = performance.now(); if (document.hidden) keepAll(); });
   stage.renderer.setAnimationLoop((at: number) => {
     // On menus the board only idles behind a panel: half rate saves a phone's battery.
-    const lively = ui.screen === 'hud' || guide.isOpen || photo.active || editor.visible || wardrobe.visible;
+    const lively = ui.screen === 'hud' || guide.isOpen || photo.active || editor.visible || wardrobe.visible || !!stage.overlay;
     if (!lively && (++frame & 1)) return;
     const dt = Math.min((at - lastFrame) / 1000, 0.1) * timeScale;
     lastFrame = at;
@@ -742,10 +1014,13 @@ async function main() {
     guideWasOpen = guide.isOpen;
     if (game.enabled && ui.screen === 'hud' && !guide.isOpen) director.idle(dt);
     // The editor covers the screen with a stage of its own.
+    stage.overlay?.update(dt);
     if (!editor.visible) stage.render();
     if (!started) { started = true; void settleUpdate(); }
   });
   registerPwa();
+  // The street takes a moment to build: do it while the title waits for a tap.
+  setTimeout(() => { if (!stage.overlay) streetFor(streetState()); }, 1500);
 
   if (HOOKS) {
     const go = (ref: string | number) => {
@@ -755,11 +1030,13 @@ async function main() {
       load(t);
       ui.hideResult();
       ui.show('hud');
+      tune();
       game.enabled = true;
     };
     Object.assign(window, {
       __load: go,
       __app: {
+        remind: openReminded,
         progress: () => progress, settings: () => settings, set: (s: Partial<SettingsV2>) => changeSettings({ ...settings, ...s }),
         menu: toMenu, map: toMap, levels: toMyLevels, edit: toEditor, code: playCode,
       },

@@ -106,7 +106,6 @@
 }
 button.guide-chip { cursor: pointer; transition: background-color 160ms ease, transform 140ms var(--ease-out, ease-out); }
 button.guide-chip:hover { background: rgb(var(--ink-rgb) / 0.16); }
-button.guide-chip:active { transform: scale(0.95); }
 
 /* text slides softly in the direction of travel */
 .guide-body.swap { animation: guide-in 360ms var(--ease-out, ease-out); }
@@ -129,7 +128,6 @@ button.guide-chip:active { transform: scale(0.95); }
   transition: transform 140ms var(--ease-out, ease-out), color 160ms ease, background-color 160ms ease, opacity 200ms ease;
 }
 .guide-btn:hover { color: var(--ink, #6b5c0c); background: rgb(var(--lift-rgb) / 0.22); }
-.guide-btn:active { transform: scale(0.94); }
 .guide-btn:disabled { opacity: 0.25; cursor: default; background: transparent; }
 .guide-btn svg { width: 22px; height: 22px; }
 .guide-close {
@@ -174,7 +172,6 @@ button.guide-chip:active { transform: scale(0.95); }
   cursor: pointer;
   transition: transform 140ms var(--ease-out, ease-out);
 }
-.guide-done:active { transform: scale(0.97); }
 
 .guide-btn:focus-visible, .guide-dot:focus-visible, .guide-chip:focus-visible, .guide-done:focus-visible {
   outline: 2px solid var(--ink, #6b5c0c);

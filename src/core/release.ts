@@ -4,7 +4,7 @@
  * The Android code this build of the game needs (NATIVE_LEVEL in UpdaterPlugin.java). Raise both together
  * when the game starts to use new Android code: older apps then ask for a fresh APK, not a bundle that can't run.
  */
-export const NATIVE_LEVEL = 1;
+export const NATIVE_LEVEL = 2;
 /** Releases carry the game's files as e.g. `bricked-web1-v0.3.1.zip`, made for native level 1. */
 const BUNDLE = `/bricked-web${NATIVE_LEVEL}-v`;
 

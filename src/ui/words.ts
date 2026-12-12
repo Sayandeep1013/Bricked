@@ -127,10 +127,14 @@ export const fallNote = (falls: number, hints: boolean): string | null =>
 export const CHAPTER_LINES: Record<string, string> = {
   Mustard: 'Fifteen ways to get a brick into a hole.',
   Coral: 'Sand, ice, and good reasons to look before you roll.',
+  Mint: 'Bridges that can’t make up their minds.',
+  Night: 'Every tile you know, out after dark.',
 };
 export const CHAPTER_DONE: Record<string, string> = {
   Mustard: 'That’s all of Mustard. The brick is very proud, in its way.',
   Coral: 'That’s all of Coral. There’s sand in everything now.',
+  Mint: 'That’s all of Mint. Last one out, flip the switch.',
+  Night: 'That’s the whole game. Goodnight, brick.',
 };
 
 // ---------------------------------------------------------------- stats, in other words

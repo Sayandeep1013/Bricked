@@ -669,6 +669,11 @@ and animated in the order the rules applied it.
 | 2026-12-12 | In the app, photos and texts go through Android's share sheet, and shared level links point at the web version. | A WebView has no `navigator.share` and ignores downloads. |
 | 2026-12-12 | The app updates itself from GitHub releases (§30). | Owner's request: never leave the app to update. |
 | 2026-12-12 | Updates swap signed web files instead of installing APKs. | Play Protect blocked the APK way; this needs no permissions and no restart of the app. |
+| 2026-12-12 | Two new chapters with no new tiles: toggles get their own chapter, then everything meets. | The combinations were barely used; new tiles can wait. |
+| 2026-12-12 | Progress becomes a street of four houses, one brick per level; the brick can be named. | Owner asked for rewards and progress you feel attached to. |
+| 2026-12-12 | Medals are school badges built of bricks, one per level, upgraded by par and flawless. | Owner rejected glossy tokens and sent school crests as the reference. |
+| 2026-12-12 | Square-cut brick edges for the 3D world: brick, tiles, badges. | Owner: "i dont like the round smooth edges". |
+| 2026-12-12 | Buttons went back to the original flat, soft shapes, and sink below the surface when pressed (§36). Two raised versions were tried and dropped. | Owner: "plane with the rest of the elements but when u press it goes down below the surface level". |
 | 2026-12-12 | A warm, dry voice for greetings, results, pauses and stats (§31). | Owner's request: livelier, with a human touch. |
 | 2026-12-12 | The website is built only by hand. | Owner's choice: the app comes first. |
 
@@ -1203,3 +1208,130 @@ Small talk lives in `src/ui/words.ts` so it keeps one voice: warm, a little dry,
 - **True:** every fact is checked. Notes about a win only say what happened: Flawless allows falls (§22), so a bumpy
   flawless win is never told it had none.
 - **Short:** 80 characters at most, so two lines on a 320 px phone. No exclamation marks. The same line never comes up twice running.
+
+## 32. Chapters 3 and 4
+Chapter 3 "Mint" (15 levels): bridges that change their mind; the toggle plate. Chapter 4 "Night" (15 levels): every tile meets every other.
+Solving two thirds of a chapter opens the next. Boards, solutions and wrong turns are in `levels/chapter3/` and `levels/chapter4/`.
+
+**How they were made:** designed against the checker (§29), then reviewed blind for fun by someone who hadn't designed them, fixed, and reviewed again by the
+designer of the other chapter. Anything under 7 out of 10 was redrawn.
+
+### 32.1 Mint
+| | Name | Par | The idea |
+|---|---|---|---|
+| M01 | Light Switch | 8 | Stop on the switch, don't cross it |
+| M02 | Already Open | 9 | You shut it on the way in, so press it again on purpose |
+| M03 | Butterfingers | 12 | Turning round costs a touch, so you need three |
+| M04 | Tiptoe | 14 | The corner you want to turn in is the switch: cross it lying down |
+| M05 | Seesaw | 13 | Fix your footing on the far side before you tip it |
+| M06 | Nothing Happened | 16 | Lying on both plates cancels out: come at one end-on |
+| M07 | Airlock | 17 | Turn round in the far room, then swap the doors from inside |
+| M08 | Glass Floor | 15 | Press lying down, then find your footing on the frame |
+| M09 | Doorman | 15 | Your foot shuts the door, so your other half rings the bell |
+| M10 | Behind You | 17 | The bowl is under the door you came in by: open it from above |
+| M11 | Combination | 19 | The switch that looks like a nuisance puts the step back |
+| M12 | Trading Places | 19 | The halves free each other in turn |
+| M13 | Featherweight | 17 | Rock off the plate and on again, so you wait there with the door open |
+| M14 | There and Back | 20 | Opening the last bridge removes the floor you need, so put it back |
+| M15 | Change of Heart | 25 | One half keeps ringing so the other can cross |
+
+### 32.2 Night
+| | Name | Par | The idea |
+|---|---|---|---|
+| N01 | One Good Press | 9 | Two lanes of sand: one to go, one to come back |
+| N02 | Night Skating | 10 | The bridge is your brake, so you need it in |
+| N03 | Skimming Stones | 12 | The lane to the bowl starts beside you, but you must enter it lying the right way |
+| N04 | Stepping Softly | 14 | Go up and away to the far stone to turn |
+| N05 | Backstop | 13 | Park one half as the other's brake |
+| N06 | Snowflake | 14 | The bowl is in the middle of the ice: open the one shore where you can take a run-up |
+| N07 | Running Out | 14 | Press once early, so the press on your way out opens the bridge |
+| N08 | Heavy Landing | 15 | Slide onto the plate standing |
+| N09 | Burning Bridges | 17 | North first, because the south crossing is the way home |
+| N10 | Last Foothold | 16 | Use the one stone to turn, then it's gone |
+| N11 | Two Roads | 18 | Join on the ice and glide into the bowl standing up |
+| N12 | Back to Square One | 18 | Rejoin by the start and split a second time |
+| N13 | Lantern Glass | 18 | Where the halves meet decides whether you stand on glass |
+| N14 | Stay Put | 20 | One half must wait in exactly the right spot |
+| N15 | First Light | 25 | The last press lights a cross of bridges around the bowl |
+
+## 33. Rewards: what a solve gives you
+**The promise:** every first solve gives you three things you can see: a badge of its own, a brick in your house, and a step towards the next gift.
+Nothing is ever taken away, nothing is sold, and nothing makes you wait.
+
+**The moment (first win of a medal), all in one take, any tap skips ahead:**
+1. The bowl rings, as now. The level softens behind a veil.
+2. **The badge**, in three beats. It drops in and lands with its picture and an empty place for its name. The name is pressed on: cream for *solved*, gold for *at par*, and then
+   the thin line inside the edge runs gold too. For *flawless* a plain brass crown comes down and sits on the shield. A replay plays only what is new. About 2.4 s for one step,
+   3 s for all three. All badges live in the **badge book**, with empty places for the ones still to earn (it took the place of the achievements page).
+3. **The brick** for your house drops into place (first solve of a level only, 1.2 s).
+4. **The card**: the same badge, the note, and a bar to the next gift ("2 more medals to Chocolate").
+5. If the bar fills: **the gift** opens, the new brick turns in the light, and you can wear it at once.
+A win that earns nothing new keeps the short banner. Reduced motion: no spin or flight, things fade in where they end up.
+
+### 33.1 The ranks
+**One rule, readable at a glance: the shape says how important it is, the metal says how well you did it.** Bigger, more layers and more ribbon always mean more important. Nothing
+low in rank may borrow a sign of a higher one.
+
+| Rank | Badge | For | Looks like | How many |
+|---|---|---|---|---|
+| 1 | **Class badge** | an ordinary level | A small pin: the swept, pointed "class captain" shield in the chapter's dark colour, one picture, the name | 38 |
+| 2 | **House badge** | every third level | The same shield, larger, in a heavy bevelled frame | 15 |
+| 3 | **Captain** | the last level of a chapter | That shield on a pleated rosette of one colour, with two tails | 4 |
+| 4 | **Crest** | a finished chapter | The largest shield on a double rosette, with three tails and the chapter's house | 4 |
+| 5 | **Head Brick** | every level in the game | The only one with brass pleats, and the red brick standing alone in the middle | 1 |
+| side | **Rosettes** | achievements | Round and pleated, never a shield: so a deed is never mistaken for a level | 18 |
+
+- **Important means one large gesture, not more parts.** Size, depth and one big move per rank. At most three colours, and a mostly empty field.
+- **Smooth solid pieces.** Pictures are a few large cut shapes with square edges, like the brick and the tiles. No brick-grid patterns, no rings, no borders laid on top.
+- **How well you did it, the same on every rank:** solved = cream name; at par = gold name and edge line; flawless = a plain brass crown as well. On a crest it means *the whole chapter* at par, or flawless.
+- **Order when several come at once:** the level's badge, the piece of the house, the chapter's crest. After the very last level: badge, crest, the last roof, the ending, the Head Brick.
+- **Rosettes** have three sizes: everyday (one pleat, two short tails), hard (two pleats), rare (two pleats, three long tails). Colour says the kind: blue skill, orange stubbornness,
+  green making and exploring, purple the daily.
+- **In the badge book** the ranks are visible too: the crest at the top of each chapter's page, the captain under it, house badges larger than class badges; rosettes have their own page.
+
+**Gifts by medals** (171 in all): Domino 5 · Toast 10 · Glass 15 · Tofu 20 · Ice 25 · *petals trail* 30 · Gold 35 · Chocolate 42 · *bubbles* 50 · Honeycomb 60 ·
+*stardust* 72 · Watermelon 85 · *paint* 100 · Galaxy 115 · Disco 135 · *comet* 150 · Diamond, every medal. Marble and Sushi keep their own rules.
+
+## 34. The street: why the progress is yours
+- **Every level you solve for the first time lays one piece of a house.** Four chapters, four houses on one street: a mustard cottage, a coral beach house, a mint
+  greenhouse, a night lighthouse. The last level of a chapter puts on the roof and lights the windows.
+- It is on the main menu as **Home**: turn the street with a finger, see what's still missing, and read small plaques: "Began 12 December 2026",
+  "Mustard finished 3 January". What is still missing is a faint outline, so you can see what it will become.
+- **Your brick has a name.** Asked once, kindly, after the third level; "Brick" if you'd rather not. It is used now and then: menu lines, the ending, the reminder.
+
+## 35. The ending
+After the last level of the last chapter: medals, the last piece, then the street at dusk. The lamps come on one house at a time, the brick rolls the length of the street and stands up at
+its own door. Over it, quietly: your brick's name, the day you began, rolls, falls ("and every one of them got back up"), time together, medals. Then "Thank you for playing",
+the credits, and back to a menu where the sky over the street stays full of lights. It can be watched again from Home. Finishing a chapter has a smaller
+version: the house finished and lit, one line, and the next chapter's plot of land.
+
+## 36. Buttons sink
+A button lies flush with the screen, in the original soft shapes. Pressed, its face slides down **below** the surface, the way the brick goes into the goal.
+- **What stays, what moves.** The hole never moves and has the button's own outline. Only the face moves, with its label. The near edge of the hole covers the bottom of the face; labels never reach it.
+- **The hole is solid.** Its walls are the surface's own colour in three flat shades, lit from the left like the tiles: left wall dark, back wall middle, right wall light, and a thin lit front edge.
+  The hole's edge throws a clean shadow on the face. Never black, never blurred: a few pixels deep is not a pit, and a dark gap makes the button look hollow.
+- **Feel.** Quick down, slower up. A quick tap still shows the whole trip. Slide a finger off and it comes up, slide back and it goes down. A locked one gives 2 px and stops; a chosen tool stays a little way down.
+- Small icons have no outline until pressed. Depth is about a sixth of the height (5 to 13 px). The whole resting outline takes the tap, even while the face is down. 48 px targets, high contrast and reduced motion
+  keep working. All of it lives in `src/ui/press.css` and `press.ts`.
+
+**Brick edges, in 3D.** The brick, the tiles and the badges are cut square, with only a hairline chamfer that catches the light (1.4% of the brick). Round parts of the board become eight-sided cuts.
+The flat screens keep their original rounded cards.
+
+## 37. Music
+Four tracks, generated like the pad (no files), all in the notes of §24 so moves and music never clash: **Mustard** kalimba in the sun; **Coral** slow marimba with the swell of waves;
+**Mint** a music box with light wooden ticks, a little playful; **Night** a soft felt piano, far apart, crickets. Menus play the chapter you're in, quieter. Medals, bricks, gifts and the ending have
+their own sounds, and the music steps back for them.
+
+## 38. Keeping it safe, and the reminder
+- **Backup.** Android already copies app data to the player's Google account; the rules now say exactly what (settings, progress, levels) and what not (downloaded game files). A new phone with the
+  same account gets it all back on install, and the game says so: "Welcome back. Everything's here." On top of that, Settings has **Save a copy** (a file to Drive, mail, anywhere) and **Bring it back**.
+- Bringing back **merges**: the best of both, never fewer medals. The last good save is kept beside the current one in case a write is cut short.
+- **Reminder.** Off until the player turns it on, in Settings or when offered once after their second daily. One quiet notification a day at a time they choose (19:00), never if today's puzzle is
+  done, and it stops by itself after seven days without a visit. No other notifications, ever.
+
+## 39. The first two minutes
+1. First launch: no menu, no cards. One tap, the music starts and L01 is there to play.
+2. A finger shows one swipe. L01 is won within 20 seconds: the first badge, the first piece of the house. No result card: the next level simply comes.
+3. L02 and L03 follow with no menu between them, each showing one thing by doing. Guide cards for rolling and the goal are not shown; they stay in the guide.
+4. After L03: the plot with three pieces laid, and "What's your brick called?". Then the menu, for the first time, and only now the news of achievements and skins.
+Measure: from opening the app to the first roll under 8 seconds, to the first medal under 40.

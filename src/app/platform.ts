@@ -98,6 +98,16 @@ export async function sharePictureNative(blob: Blob, name: string): Promise<Shar
   } catch { return 'failed'; }
 }
 
+/** Hands a small text file to the share sheet (Drive, mail, a chat), or downloads it on the web. */
+export async function shareFile(text: string, name: string): Promise<Shared> {
+  const blob = new Blob([text], { type: 'text/plain' });
+  if (isNative) return sharePictureNative(blob, name);
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  return 'shared';
+}
+
 export async function setupNative(onBack: () => boolean, onPause: () => void, onResume: () => void) {
   if (!isNative) return;
   try { await StatusBar.hide(); } catch { /* not available */ }
