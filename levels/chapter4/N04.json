@@ -1,0 +1,20 @@
+{
+  "id": "N04",
+  "name": "Stepping Softly",
+  "caption": "Lie on the glass. Stand on the stones, once each.",
+  "map": [
+    "S.....",
+    "gc#gc.",
+    "g#ggg.",
+    "ccggg.",
+    "..cgg.",
+    "..cggG"
+  ],
+  "par": 14,
+  "solution": "DRDRUURDLLDRDR",
+  "shortest": 1,
+  "decoys": {
+    "straight down to the bowl: you come up one tile short, on glass": "DRDRDDR",
+    "on down from the far stone: you stand up on glass": "DRDRUURDD"
+  }
+}

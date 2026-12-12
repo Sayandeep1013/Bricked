@@ -37,7 +37,6 @@
   transition: transform 160ms var(--ease-out), background-color 160ms ease, opacity 200ms ease;
 }
 .ed-btn svg { width: 22px; height: 22px; }
-.ed-btn:active { transform: scale(0.9); background: var(--ink-wash); }
 .ed-btn:disabled { opacity: 0.32; cursor: default; transform: none; background: transparent; }
 
 .ed-pill {
@@ -55,7 +54,6 @@
   cursor: pointer;
   transition: transform 160ms var(--ease-out), background-color 160ms ease, opacity 200ms ease;
 }
-.ed-pill:active { transform: scale(0.96); }
 .ed-primary { background: var(--ink); color: var(--on-ink); }
 .ed-danger { background: var(--danger); color: var(--ground-2); }
 .ed-quiet { background: transparent; color: var(--ink-soft); }
@@ -291,7 +289,6 @@
 #ui .ed-tool { touch-action: pan-x; }
 .ed-tool svg { width: 40px; height: 40px; }
 .ed-tool span { font-size: calc(11px * var(--ts)); line-height: 1.2; white-space: nowrap; }
-.ed-tool:active { transform: scale(0.94); }
 .ed-tool[aria-pressed='true'] { background: var(--ink-wash); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
 .ed-tool[aria-pressed='true'] span { font-weight: 600; }
 #ui .ed-tool:focus-visible { outline-offset: -4px; }
@@ -372,4 +369,3 @@
 /* ---------- reduced motion (.rm, set from reducedMotion()) ---------- */
 .ed.rm, .ml.rm, .ed.rm.hidden, .ml.rm.hidden { transform: none; }
 .ed.rm *, .ml.rm * { animation: none !important; transition: none !important; }
-.rm .ed-btn:active, .rm .ed-pill:active, .rm .ed-tool:active { transform: none; }

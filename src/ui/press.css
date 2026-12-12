@@ -1,0 +1,90 @@
+/* Buttons that sink (GAME_PLAN §36). At rest a button is flush with whatever it sits on, with only a fine
+   seam around it. Pressed, its face slides down a shaft, the way the brick goes into the goal: the far wall
+   shows above it and the near edge of the hole cuts it off below. Loaded after every other sheet.
+
+   One number does it all. `--sink` is how far down the face is: the button moves by it, the bottom is
+   clipped by it, and the walls are shadows as big as it, so nothing can drift apart.
+   press.ts adds .sunk and keeps it on long enough for a quick tap to be seen. */
+
+@property --sink { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
+/* The hole is cut from the surface itself, so its walls are the surface's own colour in three shades, lit
+   from the left like the tiles: the left wall faces away from the light, the right one towards it, the
+   back one is between. Never black: a few pixels deep is not a pit. */
+:root, [data-theme] { --seam: rgb(var(--ink-rgb) / 0.2); }
+:root, [data-theme='mustard'] { --wall-l: #94851b; --wall-r: #cdbf37; --wall-b: #b1a225; --rim: #f1ea86; --cast: rgb(104 88 6 / 0.26); }
+[data-theme='coral'] { --wall-l: #a05a44; --wall-r: #d08d72; --wall-b: #b9725a; --rim: #f9c9b3; --cast: rgb(116 46 28 / 0.24); }
+[data-theme='mint'] { --wall-l: #5f9480; --wall-r: #93c4ae; --wall-b: #79ad97; --rim: #d9f1e3; --cast: rgb(22 74 56 / 0.2); }
+[data-theme='night'] { --wall-l: #3a3019; --wall-r: #75633a; --wall-b: #584a29; --rim: #6b5a34; --cast: rgb(8 6 0 / 0.36); }
+
+:is(#ui, .guide) :where(.btn, .menu-primary, .menu-slab, .pn-btn, .pn-icon, .ed-btn, .ed-pill, .ed-tool, .guide-btn, .guide-done,
+  button.guide-chip, .photo-btn, .photo-sheet button, .card .actions button, .card-links button, .update, .pn-pad button, .switch-chip, .map-tab, .home-plate, .pn-tile) {
+  --down: 8px;
+  --hole: 22px; /* never rounder than the button itself, or its corners get shaved */
+  translate: 0 var(--sink);
+  clip-path: inset(-24px 0 var(--sink) 0 round 0 0 var(--hole) var(--hole));
+  box-shadow:
+    inset calc(var(--sink) * 0.2) 0 0 var(--wall-l),
+    inset calc(var(--sink) * -0.2) 0 0 var(--wall-r),
+    inset 0 calc(var(--sink) * -1.12) 0 var(--rim),
+    inset calc(var(--sink) * 0.45) calc(var(--sink) * 0.42) calc(var(--sink) * 0.1) var(--cast),
+    inset 0 0 0 1.5px var(--seam),
+    0 calc(var(--sink) * -0.16) calc(var(--sink) * 0.4) var(--cast),
+    0 calc(var(--sink) * -1) 0 var(--wall-b);
+  /* Rises like something with weight: quick down, unhurried up. */
+  transition: --sink 300ms cubic-bezier(0.3, 1.25, 0.5, 1), color 160ms ease, background-color 160ms ease, opacity 300ms ease;
+}
+:is(#ui, .guide) :where(button).sunk:not(:disabled, .disabled, [aria-disabled='true']) {
+  --sink: var(--down);
+  transform: none;
+  filter: none;
+  --seam: transparent;
+  transition: --sink 110ms cubic-bezier(0.5, 0, 0.8, 0.6);
+}
+/* A locked one gives a little and stops. */
+:is(#ui, .guide) :where(.btn.disabled, [aria-disabled='true']).sunk { --sink: 2px; transform: none; transition: --sink 80ms ease-out; }
+/* Faces that are part of the surface: the same surface, in the shade of its own hole. */
+:is(#ui, .guide) :where(.btn, .pn-icon, .ed-btn, .guide-btn, .pn-btn:not(.strong), .ghost, .map-tab:not([aria-selected='true']), .card-links button).sunk { background: rgb(var(--ink-rgb) / 0.1); }
+:is(#ui, .guide) .switch-chip.sunk { transform: translate(-50%, 0); }
+
+/* Depth goes with size, about a sixth of the height, so a label never meets the front edge; the hole has the button's own corners. */
+:is(#ui, .guide) :where(.menu-primary) { --down: 13px; --hole: 22px; }
+:is(#ui, .guide) :where(.menu-slab) { --down: 9px; --hole: 20px; }
+:is(#ui, .guide) :where(.pn-btn, .guide-done, .card .actions button, .photo-sheet button) { --down: 8px; }
+:is(#ui, .guide) :where(.ed-pill) { --down: 6px; }
+:is(#ui, .guide) :where(button.guide-chip) { --down: 5px; --hole: 15px; }
+:is(#ui, .guide) :where(.map-tab, .card-links button) { --down: 6px; --hole: 17px; }
+:is(#ui, .guide) :where(.btn, .pn-icon, .ed-btn, .guide-btn, .photo-btn) { --hole: 50%; }
+:is(#ui, .guide) :where(.ed-tool) { --down: 6px; --hole: 14px; }
+:is(#ui, .guide) :where(.update) { --hole: 18px; }
+:is(#ui, .guide) :where(.pn-pad button) { --hole: 20px; }
+:is(#ui, .guide) :where(.home-plate) { --hole: 12px; }
+:is(#ui, .guide) :where(.pn-tile) { --hole: 18px; }
+
+/* The small icons are part of the surface: nothing shows until one goes down. */
+:is(#ui, .guide) :where(.btn, .pn-icon, .ed-btn, .guide-btn):not(.sunk) { --seam: transparent; }
+
+/* A filled face needs no seam; a chosen tab or tool stays a little way down. */
+:is(#ui, .guide) :where(.menu-primary, .pn-btn.strong, .ed-primary, .guide-done, .card .actions .primary) { --seam: transparent; }
+:is(#ui, .guide) :where(.map-tab):not([aria-selected='true']) { --seam: transparent; }
+:is(#ui, .guide) :where(.ed-tool)[aria-pressed='true'] { --sink: 3px; --seam: var(--ink); }
+:is(#ui, .guide) :where(.btn.disabled, .pn-btn:disabled, .ed-btn:disabled, .guide-btn:disabled, [aria-disabled='true']) { --seam: transparent; }
+:is(#ui, .guide) :where(.hint-btn:not(.on)) { --seam: transparent; }
+[data-contrast='high'] :is(#ui, .guide) :where(button) { --seam: var(--ink); }
+
+/* The focus ring and the hint's glow reach outside the button. */
+:is(#ui, .guide) :where(button):focus-visible:not(.sunk), #ui .hint-btn.glow:not(.sunk) { clip-path: none; }
+
+/* Reduced motion: it is simply down, or up. */
+:is(.rm, .pn-rm, .guide-reduced) :where(button), #ui.rm :where(button) { transition-property: color, background-color, opacity !important; }
+
+/* Labels sit a little higher, so they never go under the front edge. */
+#ui .menu-slab { padding: 10px 4px 14px; }
+
+/* Small things found on the way. */
+#ui .stone:not(.solved, .current) .stone-shade { opacity: 0.3; } /* an unlit stone is see-through: its shadow muddied it */
+#ui .menu-tag.has-streak { right: 4px; }
+#ui .pn-skin i { top: auto; left: auto; right: 5px; bottom: 5px; width: 24px; height: 24px; transform: none; margin: 0; }
+#ui .pn-skin.locked span > svg { opacity: 0.6; }
+.guide .guide-dots { flex: 1; flex-wrap: nowrap; padding: 0 8px; }
+.guide .guide-dot { flex: 0 1 22px; width: auto; min-width: 0; }

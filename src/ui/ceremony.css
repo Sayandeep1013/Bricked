@@ -1,0 +1,24 @@
+/* The badge moment (ceremony.ts): the badge is on the canvas, so there is only the one word under it here. */
+
+/* While it plays, everything else steps back, as for the street (home.css). Toasts keep their place. */
+#ui[data-ceremony] > :not(.cer, .pn-toasts, .sr) { opacity: 0 !important; pointer-events: none !important; }
+#ui[data-ceremony] > :not(.cer, .pn-toasts, .sr) * { pointer-events: none !important; }
+
+.cer { position: absolute; inset: 0; z-index: 41; pointer-events: auto; touch-action: manipulation; }
+
+.cer-word {
+  position: absolute;
+  left: 0; right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: calc(22px * var(--ts));
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.cer-word.on { opacity: 1; animation: cer-word 360ms var(--ease-out) both; }
+@keyframes cer-word { from { opacity: 0; transform: translateY(8px); } }
+.cer.rm .cer-word.on { animation: none; }
+.cer.out .cer-word { opacity: 0; animation: none; }

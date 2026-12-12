@@ -1,0 +1,38 @@
+{
+  "id": "N07",
+  "name": "Running Out",
+  "caption": "Every press costs you a stepping stone.",
+  "map": [
+    "...c....",
+    ".#ctc#AG",
+    "##.c....",
+    "S###....",
+    "###.....",
+    "###....."
+  ],
+  "legend": {
+    "t": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        }
+      ]
+    },
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    }
+  },
+  "bridges": {
+    "A": true
+  },
+  "par": 14,
+  "solution": "RRUDLDLURURRRR",
+  "shortest": 1,
+  "decoys": {
+    "get in line and go: the switch is in the way, and you shut the door on yourself": "RDLURURRR",
+    "press it twice from below: the stone you stood on has gone": "RRUDU"
+  }
+}

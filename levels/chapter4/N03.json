@@ -1,0 +1,20 @@
+{
+  "id": "N03",
+  "name": "Skimming Stones",
+  "caption": "It’s straight down from here. Nearly.",
+  "map": [
+    "..S##.",
+    ".ii#i.",
+    ".i#ii.",
+    "#ii#i#",
+    "#i#ii#",
+    "...#G."
+  ],
+  "par": 12,
+  "solution": "DDURDULUURRD",
+  "shortest": 1,
+  "decoys": {
+    "drift straight down from the top: you arrive lying across the bowl, then tip off": "RDDDD",
+    "come round by the left side: you slide right past the bowl": "DRDDRR"
+  }
+}

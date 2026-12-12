@@ -2,6 +2,7 @@
 // theme and the HUD answer while the player is still dragging.
 import type { SettingsV2, ThemeId } from '../app/store';
 import { canUpdate } from '../app/updates';
+import { canRemind } from '../app/reminder';
 import { sound } from '../audio/sound';
 import { PALETTES } from '../render/palette';
 import { Overlay, pageHtml } from './hud';
@@ -10,6 +11,10 @@ export interface SettingsHandlers {
   onChange(s: SettingsV2): void;
   onExport(): string;
   onImport(code: string): boolean;
+  /** Hand a file with everything in it to the share sheet. */
+  onSaveCopy(): Promise<'shared' | 'cancelled' | 'failed'>;
+  /** The player turned reminders on: may we? Asks Android if needed. */
+  onRemind(): Promise<boolean>;
   onReset(): void;
   onClose(): void;
   /** "Check now": asks, opens the update panel if there is one, and says how it went. */
@@ -76,7 +81,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
 const BODY = `
   ${group('Sound', `
     ${slider('master', 'Master volume', 'Everything at once')}
-    ${slider('music', 'Music', 'The soft pad behind the board')}
+    ${slider('music', 'Music', 'A quiet tune for each chapter')}
     ${slider('effects', 'Effects', 'Clay, glass, bridges and buttons')}
     ${toggle('musicalMoves', 'Musical moves', 'Each move plays the next note of the level’s tune')}`)}
   ${group('Haptics', choice('haptics', 'Vibration', 'A small tap when the brick lands'))}
@@ -98,9 +103,26 @@ const BODY = `
     ${choice('classic', 'On a fall', 'Step back one move, or start the level again')}
     ${choice('hints', 'Hints', 'When the light bulb shows up')}
     ${toggle('confirmLeave', 'Confirm leaving', 'Ask before leaving a level in progress')}`)}
-  ${group('Data', `
+  ${canRemind ? group('Daily reminder', `
+    ${toggle('reminder', 'Remind me', 'One quiet knock a day, and never once you’ve solved it')}
+    <label class="pn-row" data-v="reminder-at" hidden>${lab('At', 'Around this time')}
+      <input class="pn-time" type="time" data-k="reminderAt" aria-label="Reminder time"></label>
+    <p class="pn-msg" data-m="reminder" role="status"></p>`) : ''}
+  ${group('Your progress', `
     <div class="pn-row pn-stack">
-      <div class="pn-line">${lab('Export progress', 'A code that holds your medals, levels and settings')}
+      <div class="pn-line">${lab('Save a copy', 'A small file. Put it on Drive, or mail it to yourself')}
+        <button class="pn-btn" data-p="save-copy">Save</button></div>
+      <p class="pn-msg" data-m="save-copy" role="status"></p>
+    </div>
+    <div class="pn-row pn-stack">
+      <div class="pn-line">${lab('Bring it back', 'Adds to what’s here. You never lose a medal')}
+        <button class="pn-btn" data-p="pick-copy">Choose file</button></div>
+      <input type="file" accept=".txt,text/plain" data-f2="copy" hidden aria-hidden="true" tabindex="-1">
+      <p class="pn-msg" data-m="pick-copy" role="status"></p>
+    </div>
+    ${canRemind ? `<div class="pn-row">${lab('Google backup', 'Android also keeps a copy in your Google account, if backup is on in your phone’s settings. A new phone gets it back when you install Bricked')}</div>` : ''}
+    <div class="pn-row pn-stack">
+      <div class="pn-line">${lab('Copy as a code', 'The same thing as text, for a message')}
         <button class="pn-btn" data-p="export">Show code</button></div>
       <div class="pn-fold" data-f="export" hidden>
         <textarea class="pn-input" readonly rows="3" aria-label="Your progress code"></textarea>
@@ -109,7 +131,7 @@ const BODY = `
       <p class="pn-msg" data-m="export" role="status"></p>
     </div>
     <div class="pn-row pn-stack">
-      <div class="pn-line">${lab('Import code', 'Replaces the progress on this device')}
+      <div class="pn-line">${lab('Paste a code', 'From this phone or another one')}
         <button class="pn-btn" data-p="import-open" aria-expanded="false">Paste code</button></div>
       <div class="pn-fold" data-f="import" hidden>
         <textarea class="pn-input" rows="3" placeholder="BRKSAVE-…" aria-label="Paste a progress code"
@@ -172,6 +194,7 @@ export class SettingsPage {
     this.ov.q('[data-v="version"]').textContent = `v${about.version}`;
     if (!this.ov.visible) {
       for (const f of ['export', 'import', 'reset']) { this.fold(f, false); this.say(f, ''); }
+      for (const f of ['save-copy', 'pick-copy', ...(canRemind ? ['reminder'] : [])]) this.say(f, '');
       if (canUpdate) this.say('update', '');
       this.ov.q<HTMLDetailsElement>('details').open = false;
       this.ov.q('.pn-body').scrollTop = 0;
@@ -188,9 +211,11 @@ export class SettingsPage {
       const k = n.dataset.k as Key;
       const v = this.s[k];
       if (n.type === 'range') { n.value = String(v); this.paint(n); }
+      else if (n.type === 'time') n.value = String(v);
       else if (n.type === 'checkbox') n.checked = Boolean(v);
       else n.checked = CHOICES[k]![Number(n.value)][0] === v;
     });
+    if (canRemind) this.ov.q('[data-v="reminder-at"]').hidden = !this.s.reminder;
   }
 
   /** The filled part of a slider's track, and its number. */
@@ -227,8 +252,11 @@ export class SettingsPage {
   }
 
   private onPicked(n: HTMLInputElement) {
+    if (n.type === 'file') { void this.bringBack(n); return; }
     const k = n.dataset.k as Key | undefined;
     if (!k || n.type === 'range') return;
+    if (k === 'reminder') { void this.remind(n); return; }
+    if (n.type === 'time') { if (n.value) this.set(k, n.value); return; }
     this.set(k, n.type === 'checkbox' ? n.checked : CHOICES[k]![Number(n.value)][0]);
     sound.tap(); // after the change, so a theme or volume choice is heard as it now is
   }
@@ -245,6 +273,8 @@ export class SettingsPage {
         break;
       case 'copy': void this.copy(); break;
       case 'update': void this.update(b); break;
+      case 'save-copy': void this.saveCopy(); break;
+      case 'pick-copy': this.ov.q<HTMLInputElement>('[data-f2="copy"]').click(); break;
       case 'import-open': this.fold('import', !!this.ov.q('[data-f="import"]').hidden, true); break;
       case 'import': {
         const ok = this.h.onImport(this.code());
@@ -259,6 +289,28 @@ export class SettingsPage {
         this.say('reset', 'All clear. A fresh start.');
         break;
     }
+  }
+
+  private async saveCopy() {
+    const r = await this.h.onSaveCopy();
+    this.say('save-copy', r === 'shared' ? 'Copied. Keep it somewhere that isn’t this phone.' : r === 'failed' ? 'Couldn’t make the file. Try the code below.' : '', r === 'failed');
+  }
+
+  private async bringBack(n: HTMLInputElement) {
+    const f = n.files?.[0];
+    n.value = ''; // so the same file can be chosen again
+    if (!f) return;
+    // A save is a few kilobytes; anything huge is the wrong file, not worth reading.
+    const ok = f.size < 4_000_000 && this.h.onImport(await f.text().catch(() => ''));
+    this.say('pick-copy', ok ? 'Welcome back. It’s all here.' : 'That isn’t a Bricked file, or part of it is missing.', !ok);
+  }
+
+  private async remind(n: HTMLInputElement) {
+    const ok = !n.checked || (await this.h.onRemind());
+    this.say('reminder', ok ? '' : 'Notifications are off for Bricked. Turn them on in your phone’s settings first.', !ok);
+    this.set('reminder', n.checked && ok);
+    this.sync();
+    sound.tap();
   }
 
   private async update(b: HTMLButtonElement) {

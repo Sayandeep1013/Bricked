@@ -19,7 +19,7 @@ import { sound } from '../audio/sound';
 import { type HintTier, cellsUnder, nudgeCells, printsOf, shortestRoute } from './help';
 import { type HapticKind, haptic } from './platform';
 import { type Sensitivity, Input } from './input';
-import type { SkinId } from './store';
+import type { SkinId, TrailStyle } from './store';
 
 /** What an autosave keeps: enough to rebuild the attempt exactly (core/session adds the level ref). */
 export interface GameSnapshot { moves: string; counters: Counters; time: number; usedHelp: boolean }
@@ -52,6 +52,7 @@ export interface GameOptions {
   theme?: ThemeName;
   skin?: SkinId;
   trail?: boolean;
+  trailStyle?: TrailStyle;
   faces?: boolean;
   ghost?: boolean;
   sensitivity?: Sensitivity;
@@ -60,7 +61,7 @@ export interface GameOptions {
   resume?: GameSnapshot;
 }
 /** Options that can change while a level is being played. */
-export type LiveOptions = Partial<Pick<GameOptions, 'trail' | 'faces' | 'ghost' | 'sensitivity' | 'input' | 'skin' | 'classic'>>;
+export type LiveOptions = Partial<Pick<GameOptions, 'trail' | 'trailStyle' | 'faces' | 'ghost' | 'sensitivity' | 'input' | 'skin' | 'classic'>>;
 
 const HINT_IDLE_S = 45;
 /** How far (CSS px) from a cube's centre a tap still picks it. */
@@ -159,6 +160,7 @@ export class Game {
     this.view = new BrickView(p, { skin: opts.skin });
     if (opts.faces !== undefined) this.view.setFaces(opts.faces);
     this.fx = new Fx(p);
+    this.fx.setTrail(opts.trailStyle ?? 'dust');
     this.view.fx = this.fx; // the frost a slide leaves
     this.bg = backgroundMesh(p);
     const box = new THREE.Box3().setFromPoints(this.board.points);
@@ -216,6 +218,7 @@ export class Game {
     this.opts = { ...this.opts, ...o };
     if (o.skin !== undefined) this.view.setSkin(o.skin);
     if (o.faces !== undefined) this.view.setFaces(o.faces);
+    if (o.trailStyle !== undefined) this.fx.setTrail(o.trailStyle);
     if (o.trail === true) this.layTrail(this.scrub ?? this.history.length);
     else if (o.trail === false) this.fx.clearFootprints();
     if (o.sensitivity !== undefined || o.input !== undefined) {

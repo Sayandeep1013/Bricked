@@ -1,0 +1,39 @@
+{
+  "id": "M08",
+  "name": "Glass Floor",
+  "caption": "Lie down for the glass. The frame doesn’t mind.",
+  "map": [
+    "#####.",
+    "#ggg#.",
+    "#gtg#.",
+    "#ggg#A",
+    "S....A",
+    ".....#",
+    ".....G"
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "t": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false
+  },
+  "par": 15,
+  "solution": "UURURDLURDDDRDD",
+  "shortest": 1,
+  "decoys": {
+    "over the switch and stand up by the frame: that was still glass": "URRU",
+    "over the switch, rock back for better footing, then out: the second touch put the bridge away": "URRRLRRR"
+  }
+}

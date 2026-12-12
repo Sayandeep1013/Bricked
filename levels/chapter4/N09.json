@@ -1,0 +1,53 @@
+{
+  "id": "N09",
+  "name": "Burning Bridges",
+  "caption": "Two ways across. One of them has a way back.",
+  "map": [
+    "###cc###",
+    "##S..a##",
+    "..#..A##",
+    "###..#..",
+    "###ccb##",
+    "..B.....",
+    "..G....."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "B": {
+      "type": "bridge",
+      "id": "B"
+    },
+    "a": {
+      "type": "firm",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "open"
+        }
+      ]
+    },
+    "b": {
+      "type": "firm",
+      "links": [
+        {
+          "bridge": "B",
+          "mode": "open"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false,
+    "B": false
+  },
+  "par": 17,
+  "solution": "LURRRRDLDDLLLURDD",
+  "shortest": 1,
+  "decoys": {
+    "south first: the near plate opens the last bridge, and there’s no way back to it": "DDRRL",
+    "press the far plate, then go home the way you came: those stones have gone": "LURRRRDLRULL"
+  }
+}

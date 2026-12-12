@@ -1,0 +1,35 @@
+{
+  "id": "N05",
+  "name": "Backstop",
+  "caption": "Nothing stops you on ice. Well, almost nothing.",
+  "map": [
+    ".S##%..",
+    ".iiiii.",
+    ".#iii#.",
+    "#iiiii#",
+    ".iiii##",
+    "...G..."
+  ],
+  "legend": {
+    "%": {
+      "type": "split",
+      "to": [
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          2
+        ]
+      ]
+    }
+  },
+  "par": 13,
+  "solution": "RRRDLUTRLURRD",
+  "shortest": 1,
+  "decoys": {
+    "send one half down on its own: it finds the bowl, and the bowl wants all of you": "RRTURRDR",
+    "bring the second half all the way over: you meet lying down, and nothing stops you before the edge": "RRRDLULD"
+  }
+}

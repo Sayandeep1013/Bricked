@@ -1,0 +1,95 @@
+{
+  "id": "M15",
+  "name": "Change of Heart",
+  "caption": "The last of Mint. Every door here can be talked round.",
+  "map": [
+    "S##x....",
+    ".###AA%.",
+    "........",
+    "gDmD#...",
+    "....gggy",
+    "......gt",
+    "......C.",
+    "......G."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "D": {
+      "type": "bridge",
+      "id": "D"
+    },
+    "C": {
+      "type": "bridge",
+      "id": "C"
+    },
+    "%": {
+      "type": "split",
+      "to": [
+        [
+          0,
+          3
+        ],
+        [
+          6,
+          5
+        ]
+      ]
+    },
+    "x": {
+      "type": "firm",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        },
+        {
+          "bridge": "D",
+          "mode": "toggle"
+        }
+      ]
+    },
+    "m": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "D",
+          "mode": "toggle"
+        }
+      ]
+    },
+    "t": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "D",
+          "mode": "toggle"
+        }
+      ]
+    },
+    "y": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "C",
+          "mode": "toggle"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false,
+    "D": true,
+    "C": false
+  },
+  "par": 25,
+  "solution": "RRLDRRRTRUTRRTDLDTRRDRRDD",
+  "shortest": 2,
+  "decoys": {
+    "walk the first half in at once: the heavy plate that let you across shut his door": "RRLDRRRR",
+    "ring once and keep walking: the mat in the middle has shut the door again": "RRLDRRRTRUTRRR",
+    "wait a tile short of the last bridge: you stand up too soon and land lying across the bowl": "RRLDRRRTRUTRRTDLTRRDRRDD"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "id": "N12",
+  "name": "Back to Square One",
+  "caption": "Going back to the start isn’t always a bad sign.",
+  "map": [
+    "S##%#",
+    ".p..B",
+    ".B..B",
+    "##AA#",
+    "..A..",
+    "..A..",
+    "..G.."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "B": {
+      "type": "bridge",
+      "id": "B"
+    },
+    "p": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "open"
+        },
+        {
+          "bridge": "B",
+          "mode": "close"
+        }
+      ]
+    },
+    "%": {
+      "type": "split",
+      "to": [
+        [
+          4,
+          3
+        ],
+        [
+          1,
+          3
+        ]
+      ]
+    }
+  },
+  "bridges": {
+    "A": false,
+    "B": true
+  },
+  "par": 18,
+  "solution": "RRUUULLTUUURTRRLDD",
+  "shortest": 1,
+  "decoys": {
+    "press the plate on the way out: the other way out shuts too, with half of you still over there": "RRTUUTU",
+    "round again and meet by the left post: you stand up one tile past the turn": "RRUUULLTUUURLLRD"
+  }
+}

@@ -131,6 +131,8 @@
   --edge-a: 0;        /* outline around cards and stones; only drawn under high contrast */
   --card-a: 0.94;
   --radius: 20px;
+  --r: var(--radius);
+  --r-s: 12px;
 }
 :root[data-text='large'] { --ts: 1.15; }
 :root[data-contrast='high'] {

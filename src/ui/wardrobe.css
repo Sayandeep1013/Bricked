@@ -1,0 +1,26 @@
+/* The wardrobe's own pieces (GAME_PLAN §33): the two racks, the price on a locked one and the way to the
+   next gift. The rest of the page is in panels.css and press.css. */
+#ui .pn-wardrobe .pn-body { gap: 10px; }
+#ui .pn-wardrobe .wd-racks { flex: none; margin-top: 0; }
+#ui .pn-wardrobe .wd-racks label { flex: 1 1 0; }
+#ui .pn-wardrobe .pn-show.still { cursor: default; }
+#ui .pn-wardrobe .pn-skin-text { min-height: calc(62px * var(--ts)); }
+
+#ui .pn-wardrobe .pn-skins { align-items: flex-start; }
+#ui .pn-wardrobe .pn-skin { flex-basis: calc(80px * var(--ts)); }
+#ui .pn-wardrobe .pn-skin small { line-height: 1.2; }
+#ui .pn-wardrobe .pn-skin em { display: block; margin-top: 1px; font-style: normal; font-size: calc(11px * var(--ts)); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+/* A groove in the stone, filled with brick. */
+#ui .pn-wardrobe .wd-next { flex: none; padding: 0 2px; }
+#ui .pn-wardrobe .wd-next p { font-size: calc(14px * var(--ts)); color: var(--ink); text-align: center; }
+#ui .pn-wardrobe .wd-next i {
+  display: block; height: 10px; margin-top: 6px; border-radius: var(--r-s); overflow: hidden;
+  background: rgb(var(--ink-rgb) / 0.14);
+  box-shadow: inset 0 2px 0 rgb(var(--ink-rgb) / 0.14), inset 0 0 0 1.5px var(--edge);
+}
+#ui .pn-wardrobe .wd-next b { display: block; height: 100%; background: var(--brick-top); box-shadow: inset 0 -3px 0 var(--brick-right); transition: width 260ms ease; }
+#ui .pn-wardrobe .wd-next.done i { display: none; }
+#ui .pn-wardrobe.pn-rm .wd-next b { transition: none; }
+/* Something to look forward to: a locked one keeps its colours. */
+#ui .pn-wardrobe .pn-skin.locked span > svg { opacity: 0.78; filter: saturate(0.85); }

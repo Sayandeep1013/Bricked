@@ -6,7 +6,7 @@
 //   - Monk: "without the hint button" means the level's lifetime hint count is still 0.
 //   - Architect: sharing a code can't be seen from here, so a first level in My levels earns it.
 //   - Speed Brick: custom levels don't count, or a two-tile level would do.
-import { LEVELS } from '../../levels';
+import { CHAPTERS, LEVELS } from '../../levels';
 import type { LevelRecord, ProgressV2 } from '../app/store';
 import type { Counters } from './counters';
 import { dayIndex } from './daily';
@@ -20,11 +20,16 @@ type Count = (p: ProgressV2) => [number, number];
 /** Earned either by filling a count in the saved progress, or by something in one attempt. */
 type Rule = AchievementDef & ({ progress: Count } | { earned: (e: AttemptEnd) => boolean });
 
-const CORAL_LEVELS = 12;
 const upTo = (n: number, goal: number): [number, number] => [Math.min(n, goal), goal];
 const total = (key: keyof Counters, goal: number): Count => (p) => upTo(p.totals[key], goal);
 const inMustard = (p: ProgressV2, has: (r: LevelRecord) => boolean) =>
   upTo(LEVELS.filter((l) => l.id in p.levels && has(p.levels[l.id])).length, LEVELS.length);
+
+/** How many of these chapters' levels are solved. */
+const finished = (...chapters: number[]): Count => (p) => {
+  const ids = CHAPTERS.filter((c) => chapters.includes(c.id)).flatMap((c) => c.levels.map((l) => l.id));
+  return upTo(ids.filter((id) => id in p.levels).length, Math.max(1, ids.length));
+};
 
 /** The longest run of consecutive days whose daily was flawless. */
 function flawlessRun(p: ProgressV2): number {
@@ -66,8 +71,11 @@ const RULES: readonly Rule[] = [
   { id: 'cutting-the-mustard', title: 'Cutting the Mustard', blurb: 'Finish chapter 1.', progress: (p) => inMustard(p, (r) => r.medals.solved) },
   {
     id: 'beachcomber', title: 'Beachcomber', blurb: 'Finish chapter 2, sand in every seam.',
-    progress: (p) => upTo(Object.keys(p.levels).filter((id) => /^C\d\d$/.test(id)).length, CORAL_LEVELS),
+    progress: finished(2),
   },
+  { id: 'mint-condition', title: 'Mint Condition', blurb: 'Finish chapter 3. Not a chip on you.', progress: finished(3) },
+  { id: 'night-shift', title: 'Night Shift', blurb: 'Finish chapter 4, and then get some sleep.', progress: finished(4) },
+  { id: 'brick-by-brick', title: 'Brick by Brick', blurb: 'Solve every level in all four chapters.', progress: finished(1, 2, 3, 4) },
   { id: 'spotless', title: 'Spotless', blurb: 'Every chapter 1 level, flawless.', progress: (p) => inMustard(p, (r) => r.medals.flawless) },
   { id: 'good-brick', title: 'Good Brick', blurb: 'Pet the brick 10 times. It noticed.', hidden: true, progress: (p) => upTo(p.petted, 10) },
 ];

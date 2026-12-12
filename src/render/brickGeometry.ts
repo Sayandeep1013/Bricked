@@ -1,5 +1,5 @@
-// Rounded boxes for the brick, its halves and the ghost. Edges get a true cylindrical bevel
-// (spherical at the corners), so the brick reads as one moulded piece. The tone shader's `aFace`
+// Square-cut boxes for the brick, its halves and the ghost. Edges get a hairline chamfer (a wider `r`
+// and more segments would round them, which this game does not do). The tone shader's `aFace`
 // attribute is filled here rather than by `withFace`: `withFace` works in object space, which
 // stops meaning "top" and "base" once the brick has rolled. Instead the rounded edges carry the
 // bevel glint (lit whenever they face up, whichever way the brick lies), and the face AO and rim
@@ -11,8 +11,8 @@ export type Side = 'px' | 'nx' | 'py' | 'ny' | 'pz' | 'nz';
 const POS: readonly Side[] = ['px', 'py', 'pz'];
 const NEG: readonly Side[] = ['nx', 'ny', 'nz'];
 
-/** Edge radius: soft enough to read as moulded clay, small enough to keep the brick crisp. */
-export const BRICK_R = 0.075;
+/** Edge size: a fired brick is cut square, so this is only the hairline chamfer that catches the light. */
+export const BRICK_R = 0.014;
 /** aFace.y for every vertex: puts the shader's side-face rim and AO at (almost) zero. */
 const NEUTRAL_FACE_Y = 0.1;
 
@@ -29,7 +29,7 @@ export interface RoundOpts {
 export function roundedBox(w: number, h: number, d: number, o: RoundOpts = {}): THREE.BufferGeometry {
   const half = [w / 2, h / 2, d / 2];
   const r = Math.min(o.r ?? BRICK_R, half[0] * 0.999, half[1] * 0.999, half[2] * 0.999);
-  const seg = Math.max(1, o.seg ?? 4);
+  const seg = Math.max(1, o.seg ?? 1);
   const flat = new Set(o.flat ?? []);
   const only = new Set(o.only ?? [...POS, ...NEG]);
   const rLo = [0, 1, 2].map((i) => (flat.has(NEG[i]) ? 0 : r));

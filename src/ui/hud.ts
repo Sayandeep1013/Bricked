@@ -178,6 +178,8 @@ export interface ResultExtra {
   /** How it went, in a few friendly words (words.ts). */
   title?: string;
   note?: string;
+  /** Straight to the card: the badge and the street have already said it is done. */
+  quick?: boolean;
   /** Overrides the main button's wording (the daily and custom levels have no next level). */
   nextLabel?: string;
 }
@@ -536,8 +538,13 @@ export class Ui {
     this.el.card.scrollTop = 0;
     const b = this.el.banner;
     b.classList.remove('out');
-    replay(b, 'on');
-    this.resultTimer = window.setTimeout(() => this.revealCard(), reducedMotion() ? 700 : 1100);
+    if (extra?.quick) {
+      b.classList.remove('on');
+      this.resultTimer = window.setTimeout(() => this.raiseCard(), 60);
+    } else {
+      replay(b, 'on');
+      this.resultTimer = window.setTimeout(() => this.revealCard(), reducedMotion() ? 700 : 1100);
+    }
     this.setHint(false);
     this.setStuck(false);
     this.setSplit(null);

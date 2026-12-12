@@ -46,6 +46,43 @@ const windowSize = () => ({ w: window.innerWidth, h: window.innerHeight });
 const RAD = Math.PI / 180;
 let uid = 0;
 
+/**
+ * Something drawn over the level on the same canvas (GAME_PLAN §33–§35): a medal, a gift, the street.
+ * `veil` hides the level behind it, 0 (not at all) to 1 (gone, and then the level isn't drawn).
+ */
+export interface Overlay {
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.Camera;
+  veil: number;
+  veilColor: THREE.Color;
+  update(dt: number): void;
+  /** Right before it is drawn: set any shared shader uniforms (depth range, light). The level puts its own back. */
+  before?(): void;
+  resize(w: number, h: number): void;
+}
+
+/** A flat colour over the whole canvas, between the level and an overlay. */
+class Veil {
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.Camera();
+  private readonly mat = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color() }, uAmount: { value: 0 } },
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform vec3 uColor; uniform float uAmount; void main() { gl_FragColor = vec4(uColor, uAmount);\n#include <colorspace_fragment>\n}',
+    transparent: true, depthTest: false, depthWrite: false,
+  });
+  constructor() {
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat);
+    quad.frustumCulled = false;
+    this.scene.add(quad);
+  }
+  draw(r: THREE.WebGLRenderer, color: THREE.Color, amount: number) {
+    (this.mat.uniforms.uColor.value as THREE.Color).copy(color);
+    this.mat.uniforms.uAmount.value = amount;
+    r.render(this.scene, this.camera);
+  }
+}
+
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -57,6 +94,13 @@ export class Stage {
   private readonly hudFraction: number;
   private readonly onResize = () => this.resize();
   private lastSize = '';
+  private veil: Veil | null = null;
+  private over: Overlay | null = null;
+  get overlay() { return this.over; }
+  set overlay(o: Overlay | null) {
+    this.over = o;
+    if (o) { const { w, h } = this.dims(); o.resize(w, h); }
+  }
   /** This stage's share of the global shader uniforms, re-applied before each render so a demo
    *  stage and the main stage never see each other's depth range or light. */
   private depthNear = 5;
@@ -183,6 +227,7 @@ export class Stage {
     this.camera.left = -hy * aspect;
     this.camera.right = hy * aspect;
     this.camera.updateProjectionMatrix();
+    this.over?.resize(w, h);
   }
 
   /** Half size the orbited view needs. Never less than the game view's, so turning a board keeps its
@@ -308,7 +353,15 @@ export class Stage {
   render() {
     this.applyShared();
     lookUniforms.uTime.value = performance.now() / 1000;
-    this.renderer.render(this.scene, this.camera);
+    const o = this.over;
+    if (!o || o.veil < 1) this.renderer.render(this.scene, this.camera);
+    if (!o) return;
+    this.renderer.autoClear = false;
+    if (o.veil > 0) (this.veil ??= new Veil()).draw(this.renderer, o.veilColor, Math.min(1, o.veil));
+    o.before?.();
+    this.renderer.clearDepth();
+    this.renderer.render(o.scene, o.camera);
+    this.renderer.autoClear = true;
   }
 
   /** Removes the resize listener and frees the WebGL context (demo stages come and go). */

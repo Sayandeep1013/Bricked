@@ -42,7 +42,6 @@
   transition: transform 160ms var(--ease-out), background-color 160ms ease;
 }
 .pn-icon svg { width: 24px; height: 24px; }
-.pn-icon:active { transform: scale(0.9); background: var(--ink-wash); }
 .pn-body {
   flex: 1;
   min-height: 0;
@@ -160,9 +159,7 @@ input:checked + .pn-switch::after { transform: translateX(19px); }
   transition: transform 160ms var(--ease-out), background-color 160ms ease, opacity 200ms ease;
 }
 .pn-btn svg { width: 20px; height: 20px; }
-.pn-btn:active { transform: scale(0.96); background: var(--ink-wash); transition-duration: 60ms; }
 .pn-btn.strong { background: var(--ink); color: var(--on-ink); box-shadow: none; }
-.pn-btn.strong:active { filter: brightness(0.88); }
 .pn-btn.danger { color: var(--danger); box-shadow: inset 0 0 0 1.5px var(--danger); }
 .pn-btn.wide { width: 100%; min-height: 56px; font-size: calc(17px * var(--ts)); }
 .pn-btn:disabled { opacity: 0.45; cursor: default; transform: none; filter: none; }
@@ -246,7 +243,6 @@ textarea.pn-input { font-size: max(16px, calc(14px * var(--ts))); line-height: 1
   transition: transform 160ms var(--ease-out), background-color 160ms ease;
 }
 .pn-tile svg { width: 24px; height: 24px; color: var(--ink-soft); }
-.pn-tile:active { transform: scale(0.96); background: rgb(var(--ink-rgb) / 0.16); transition-duration: 60ms; }
 .pn-ask { text-align: center; }
 .pn-ask p { margin: 0 auto 16px; max-width: 30ch; font-size: calc(16px * var(--ts)); line-height: 1.4; text-wrap: balance; }
 .pn-ask .pn-btn { flex: 1; min-height: 54px; }
@@ -394,7 +390,6 @@ textarea.pn-input { font-size: max(16px, calc(14px * var(--ts))); line-height: 1
   touch-action: none !important; /* two quick presses must never read as a gesture */
   transition: transform 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
-.pn-pad button:active { transform: translateY(3px); box-shadow: 0 1px 0 rgb(var(--ink-rgb) / 0.26), inset 0 0 0 1.5px var(--edge); transition-duration: 40ms; }
 .pn-pad svg { width: 30px; height: 30px; }
 
 /* ---------- toasts ---------- */
@@ -448,7 +443,8 @@ textarea.pn-input { font-size: max(16px, calc(14px * var(--ts))); line-height: 1
   border-radius: 50%;
   background: conic-gradient(var(--ink) var(--fill, 0turn), transparent 0);
   opacity: 0.55;
-  -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%); mask: radial-gradient(circle, transparent 62%, #000 64%);
+  padding: 3px; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   pointer-events: none;
   animation: hold-fill 400ms linear forwards; /* --fill and its keyframes: style.css, Restart */
 }
@@ -471,7 +467,6 @@ textarea.pn-input { font-size: max(16px, calc(14px * var(--ts))); line-height: 1
   transition: opacity 260ms ease, transform 320ms var(--ease-out);
 }
 .switch-chip.on { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
-.switch-chip.on:active { transform: translate(-50%, 0) scale(0.95); transition-duration: 60ms; }
 .switch-chip svg { width: 54px; height: 27px; overflow: visible; }
 .cube { transition: opacity 200ms ease; opacity: 0.32; }
 .cube .t { fill: rgb(var(--ink-rgb) / 0.55); } .cube .l { fill: rgb(var(--ink-rgb) / 0.75); } .cube .r { fill: var(--ink); }
@@ -539,7 +534,6 @@ textarea.pn-input { font-size: max(16px, calc(14px * var(--ts))); line-height: 1
 .pn-toast.pn-rm.out { animation: fade-out 240ms ease both; }
 .rm .switch-chip, .rm .switch-chip.on:active { transform: translate(-50%, 0); transition: opacity 200ms ease; }
 .rm .hint-tier { transform: none; transition: opacity 200ms ease; }
-.rm .pn-pad button:active { transform: none; }
 .rm .card.shown .card-medals { animation: none; }
 .rm .pn-medal.stamp i { animation: fade-in 240ms ease both; }
 .rm .pn-medal.stamp i::after { animation: none; }
@@ -556,3 +550,16 @@ textarea.pn-input { font-size: max(16px, calc(14px * var(--ts))); line-height: 1
 .pn-update .pn-bar.busy i { transform: none !important; animation: pn-busy 1.4s ease-in-out infinite; }
 .pn-rm .pn-bar.busy i { animation: none; }
 @keyframes pn-busy { 50% { opacity: 0.45; } }
+
+/* Reminder time: the phone's own clock picker behind a plain pill. */
+.pn-time {
+  min-width: 112px; min-height: 48px;
+  padding: 0 14px;
+  border: 0; border-radius: 999px;
+  background: var(--ink-wash);
+  color: var(--ink);
+  font: inherit; font-size: max(16px, calc(15px * var(--ts)));
+  text-align: center;
+}
+[data-theme='night'] .pn-time { color-scheme: dark; }
+.pn-settings [hidden] { display: none; }

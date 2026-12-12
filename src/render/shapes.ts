@@ -40,18 +40,20 @@ export function slab(w = TILE, h = TILE_H, d = TILE) {
   return withFace(g);
 }
 
-export function disc(r: number, h: number, seg = 32) {
-  const g = new THREE.CylinderGeometry(r, r, h, seg);
+/** An upright prism with flat sides turned to the axes: what this game uses where others put a circle. */
+function cut(rTop: number, rBase: number, h: number, seg: number) {
+  const src = new THREE.CylinderGeometry(rTop, rBase, h, seg, 1, false, Math.PI / seg);
+  const g = src.toNonIndexed();
+  src.dispose();
+  g.computeVertexNormals(); // non-indexed → true face normals, so each side is one flat cut
   g.translate(0, h / 2, 0);
   return withFace(g);
 }
 
+export const disc = (r: number, h: number, seg = 8) => cut(r, r, h, seg);
+
 /** A low button with a chamfered top edge, base at y = 0. */
-export function button(rTop: number, rBase: number, h: number, seg = 32) {
-  const g = new THREE.CylinderGeometry(rTop, rBase, h, seg);
-  g.translate(0, h / 2, 0);
-  return withFace(g);
-}
+export const button = (rTop: number, rBase: number, h: number, seg = 8) => cut(rTop, rBase, h, seg);
 
 export function ring(r: number, tube: number) {
   const g = new THREE.TorusGeometry(r, tube, 10, 40);

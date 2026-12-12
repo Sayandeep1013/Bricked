@@ -1,0 +1,51 @@
+{
+  "id": "M09",
+  "name": "Doorman",
+  "caption": "Your own foot shuts the door. Good thing there’s two of you.",
+  "map": [
+    "S##%....",
+    "........",
+    ".#AtA###",
+    ".....#.t",
+    ".....G.."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "t": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        }
+      ]
+    },
+    "%": {
+      "type": "split",
+      "to": [
+        [
+          1,
+          2
+        ],
+        [
+          6,
+          2
+        ]
+      ]
+    }
+  },
+  "bridges": {
+    "A": true
+  },
+  "par": 15,
+  "solution": "RRRRTRDULLDTRRD",
+  "shortest": 1,
+  "decoys": {
+    "walk the guest straight in: the mat shuts the door in front of him": "RRRRR",
+    "press the bell first, to be helpful: the door was open, and now it isn’t": "RRTRDTR",
+    "send the doorman in to fetch him: they come out stuck together and land lying across the bowl": "RRRRTRDULLLRDD"
+  }
+}

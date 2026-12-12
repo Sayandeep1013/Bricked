@@ -1,0 +1,37 @@
+{
+  "id": "N10",
+  "name": "Last Foothold",
+  "caption": "There’s one good stone at the end of the ice. For now.",
+  "map": [
+    "S##....",
+    "####x..",
+    ".##iic.",
+    ".#ii#iA",
+    "....#iG"
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "x": {
+      "type": "firm",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "open"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false
+  },
+  "par": 16,
+  "solution": "RDDRLURDLURDRLDR",
+  "shortest": 1,
+  "decoys": {
+    "back to the stone for another turn: it has crumbled": "RDDRLURLDLRR",
+    "straight down from the plate: you stop lying across the bowl, then tip off": "RDDRLURDDRR"
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "id": "M13",
+  "name": "Featherweight",
+  "caption": "Two halves are fine on glass. One brick needs to plan ahead.",
+  "map": [
+    "S##%..G",
+    "......A",
+    "....gxA",
+    ".g..gg#",
+    "ggtBgg.",
+    "g......"
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "B": {
+      "type": "bridge",
+      "id": "B"
+    },
+    "t": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "B",
+          "mode": "toggle"
+        }
+      ]
+    },
+    "x": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        }
+      ]
+    },
+    "%": {
+      "type": "split",
+      "to": [
+        [
+          1,
+          3
+        ],
+        [
+          0,
+          5
+        ]
+      ]
+    }
+  },
+  "bridges": {
+    "A": false,
+    "B": true
+  },
+  "par": 17,
+  "solution": "RRDRLRTURRRUUDRUU",
+  "shortest": 1,
+  "decoys": {
+    "join up with one foot on the plate and roll on: that one press shut the door ahead": "RRDRTURR",
+    "join up one tile early: the door’s fine, but your next step stands you on the glass": "RRDRLTURRR",
+    "make straight for the bowl: nobody has put the last bridge in": "RRDRLRTURRRURU"
+  }
+}

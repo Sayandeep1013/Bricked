@@ -1,0 +1,37 @@
+{
+  "id": "N13",
+  "name": "Lantern Glass",
+  "caption": "The glass will take you both. Just not as one.",
+  "map": [
+    "S##%...",
+    "..igig.",
+    "#iiigi#",
+    "#ggiii.",
+    "...g.#.",
+    ".....i.",
+    ".....g.",
+    ".....G."
+  ],
+  "legend": {
+    "%": {
+      "type": "split",
+      "to": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          3
+        ]
+      ]
+    }
+  },
+  "par": 18,
+  "solution": "RRRRDRDDTRRURDRDDD",
+  "shortest": 1,
+  "decoys": {
+    "meet at the top and glide down whole: the window at the bottom won’t take you standing": "RRRTRRURD",
+    "wait one step above the glass: you meet too high, and stand up on the pane": "RRRRDRDTRRURDRDD"
+  }
+}

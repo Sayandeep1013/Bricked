@@ -1,0 +1,38 @@
+{
+  "id": "N02",
+  "name": "Night Skating",
+  "caption": "Skates on. The bridge is the only thing that stops you.",
+  "map": [
+    "S##......",
+    "#####....",
+    "####i....",
+    "#o#.i....",
+    "....i....",
+    "....Aii#G"
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "o": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "open"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false
+  },
+  "par": 10,
+  "solution": "DRDURRRDRR",
+  "shortest": 1,
+  "decoys": {
+    "straight onto the ice before the plate: the bridge is out": "DRRRRD",
+    "down the ice standing up: you stop lying across the bridge, with no way to turn": "RDLDRURRDR"
+  }
+}

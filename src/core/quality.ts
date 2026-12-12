@@ -184,7 +184,7 @@ export function elementsOf(L: Level): string[] {
     const k = t.t as string;
     if (k === 'void' || k === 'floor' || k === 'goal') continue;
     out.add(k);
-    if (t.t === 'soft' || t.t === 'firm') for (const l of t.links) if (l.mode !== 'open') out.add('closing plate');
+    if (t.t === 'soft' || t.t === 'firm') for (const l of t.links) if (l.mode !== 'open') out.add(l.mode === 'close' ? 'closing plate' : 'toggle plate');
   }
   return [...out].sort();
 }

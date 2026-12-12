@@ -5,7 +5,7 @@
 import { CHAPTER2 } from '../../levels';
 import type { LegendEntry, LevelDef } from '../core/level';
 
-export type Topic = 'roll' | 'goal' | 'glass' | 'soft' | 'bridge' | 'firm' | 'toggle' | 'split' | 'rejoin' | 'fall' | 'sand' | 'ice';
+export type Topic = 'roll' | 'goal' | 'glass' | 'soft' | 'bridge' | 'firm' | 'close' | 'flip' | 'split' | 'rejoin' | 'fall' | 'sand' | 'ice';
 
 export interface TopicCard {
   title: string;
@@ -97,7 +97,7 @@ export const TOPICS: Record<Topic, TopicCard> = {
       'A bridge slot holds you only while its beam is in. Out, you fall through.',
       'Plates slide the beams in and out.',
     ],
-    chips: ['soft', 'firm', 'toggle', 'fall'],
+    chips: ['soft', 'firm', 'flip', 'fall'],
     // stand on the empty slot (fall, rewind), press the plate, come back and cross
     def: {
       id: 'guide-bridge', name: 'Bridges', map: ['S##AA#G', '.#o....'],
@@ -122,17 +122,33 @@ export const TOPICS: Record<Topic, TopicCard> = {
     },
     script: 'RRLDRRURR',
   },
-  toggle: {
-    title: 'Close and toggle',
+  close: {
+    title: 'Closing plate',
+    chip: 'Closing',
+    lines: [
+      'Some plates shut a bridge instead of opening it. The arrow on the plate points down.',
+      'Mind the order: the last plate you press has the final word.',
+    ],
+    chips: ['soft', 'firm', 'bridge', 'flip'],
+    // press the plate (the beam slides out), fall through the gap; then leave the plate alone and cross
+    def: {
+      id: 'guide-close', name: 'Closing plate', map: ['S##AA#G', '.k#....'],
+      legend: { k: soft('A', 'close'), A: beam('A') }, bridges: { A: true },
+      par: 4, solution: 'RRRR', shortest: 1,
+    },
+    script: 'RDUR|RRRR',
+  },
+  flip: {
+    title: 'Toggle plate',
     chip: 'Toggle',
     lines: [
-      'A plate can close a beam too, or toggle it: every press flips it.',
-      'Press it twice and the way shuts again, so order matters.',
+      'Every press flips the bridge: in if it was out, out if it was in.',
+      'Press it twice and you are back where you started. Two arrows mark it.',
     ],
-    chips: ['soft', 'firm', 'bridge'],
+    chips: ['soft', 'firm', 'bridge', 'close'],
     // press (in), press again (out), fall through, press once more and cross
     def: {
-      id: 'guide-toggle', name: 'Close and toggle', map: ['S#tAA#G'],
+      id: 'guide-flip', name: 'Toggle plate', map: ['S#tAA#G'],
       legend: { t: soft('A', 'toggle'), A: beam('A') }, bridges: { A: false },
       par: 4, solution: 'RRRR', shortest: 1,
     },
@@ -196,8 +212,8 @@ export const TOPICS: Record<Topic, TopicCard> = {
   },
 };
 
-/** Teaching order (the order of GAME_PLAN §8 and §26). */
-export const ALL_TOPICS: readonly Topic[] = ['roll', 'goal', 'fall', 'glass', 'soft', 'bridge', 'firm', 'toggle', 'split', 'rejoin', 'sand', 'ice'];
+/** Teaching order (the order of GAME_PLAN §8, §26 and §32). */
+export const ALL_TOPICS: readonly Topic[] = ['roll', 'goal', 'fall', 'glass', 'soft', 'bridge', 'firm', 'close', 'split', 'rejoin', 'sand', 'ice', 'flip'];
 
 /** The first Chapter 2 level with this map character. */
 const firstWith = (ch: string) => CHAPTER2.find((l) => l.map.some((r) => r.includes(ch)))?.id ?? '';
@@ -209,11 +225,12 @@ const FIRST_SEEN: Record<string, Topic[]> = {
   L05: ['glass'],
   L07: ['soft', 'bridge'],
   L08: ['firm'],
-  L09: ['toggle'],
+  L09: ['close'],
   L11: ['split'],
   L12: ['rejoin'],
   [firstWith('c')]: ['sand'],
   [firstWith('i')]: ['ice'],
+  M01: ['flip'],
 };
 
 /** The topics a level introduces for the first time (empty for most levels). */

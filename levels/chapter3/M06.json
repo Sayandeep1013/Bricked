@@ -1,0 +1,37 @@
+{
+  "id": "M06",
+  "name": "Nothing Happened",
+  "caption": "It worked perfectly. Twice, as it happens.",
+  "map": [
+    ".G#AA.",
+    "...###",
+    "##t###",
+    "##t###",
+    "S....#"
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "t": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "toggle"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false
+  },
+  "par": 16,
+  "solution": "URRRURDDLLRURULL",
+  "shortest": 1,
+  "decoys": {
+    "over both switches, turn round, up to the bridge: on and off again in one go, so it never came": "URRRURDDLURU",
+    "press just the one, then hurry: the bridge is there, but only half of you is on it": "URRRURDLLRRUU"
+  }
+}

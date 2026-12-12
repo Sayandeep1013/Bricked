@@ -1,5 +1,5 @@
 // Synthesised sound (from Seamline; Bricked cues per GAME_PLAN §10): pentatonic chimes, clay and wood
-// contact sounds, stone slides, glass, and a generative ambient pad. Pitched to the chapter key;
+// contact sounds, stone slides and glass, with the music of music.ts behind them. Pitched to one key;
 // nothing is sampled. Every public method is safe before unlock() has built the AudioContext: the
 // settings are remembered and the rest do nothing.
 //
@@ -7,11 +7,12 @@
 // faders, so a bus at zero is truly silent.
 
 import { answerAt, degreeAt, hz, phraseFor, pitch, resolveAt } from './melody';
+import { createMusic, type Music, type TrackName, type Where } from './music';
 
 /** ±3% jitter so repeated sounds never machine-gun. */
 const vary = (amt = 0.03) => 1 + (Math.random() * 2 - 1) * amt;
 
-const MAX_SFX = 48; // cap on live one-shot sources, so a burst (shatter + landing) can't pile up
+const MAX_SFX = 64; // cap on live one-shot sources, so a burst (shatter + landing) can't pile up
 const NOISE_SEC = 2;
 const MASTER_GAIN = 0.7;
 const MALLET_HZ = 440; // pitch the mallet buffer is drawn at; notes are played back faster or slower
@@ -182,8 +183,12 @@ class Sound {
   private white!: AudioBuffer;
   private brown!: AudioBuffer;
   private padTimer = 0;
-  private nextChordAt = 0;
-  private chord = [0, 2, 4];
+  private band: Music | null = null;
+  private track: TrackName = 'mustard';
+  private where: Where = 'play';
+  private finale = false;
+  private duckTo = 1;
+  private duckEnd = 0;
   private voices = 0;
   private sfx = 0;
   private lastTick = 0;
@@ -438,8 +443,8 @@ class Sound {
   /** Soft FM bell. Voice-limited so clusters never get harsh. */
   chime(deg: number, vel = 1, oct = 1, delay = 0) { this.bell(deg, vel, oct, delay, false); }
 
-  private bell(deg: number, vel: number, oct: number, delay: number, force: boolean, pad = false) {
-    const ctx = pad ? this.ctx : this.live();
+  private bell(deg: number, vel: number, oct: number, delay: number, force: boolean) {
+    const ctx = this.live();
     if (!ctx || (!force && this.voices > 6) || this.voices > 12) return;
     this.voices++;
     const t = ctx.currentTime + delay;
@@ -455,8 +460,8 @@ class Sound {
     g.gain.linearRampToValueAtTime(0.16 * vel, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
     o.connect(g);
-    if (pad) g.connect(this.padDuck); // part of the music, so it follows the music slider
-    else { g.connect(this.sfxBus); g.connect(this.sfxSend); }
+    g.connect(this.sfxBus);
+    g.connect(this.sfxSend);
     o.start(t); mod.start(t);
     o.stop(t + 1.9); mod.stop(t + 1.9);
     o.onended = () => { g.disconnect(); this.voices--; };
@@ -653,15 +658,21 @@ class Sound {
     const ctx = this.live();
     if (!ctx) return;
     const now = ctx.currentTime;
-    // Let the ambient pad step back for the phrase, then return.
-    const duck = this.padDuck.gain;
-    duck.cancelScheduledValues(now);
-    duck.setTargetAtTime(0.3, now, 0.2);
-    duck.setTargetAtTime(1, now + 2.6, 1.2);
+    this.duck(0.3, 2.6);
     // D F# A D F#: degrees 0, 2, 3, 5, 7 of the pentatonic.
     [0, 2, 3, 5, 7].forEach((d, i) => this.bell(d, 0.62 - i * 0.05, 1, i * 0.13, true));
     this.tone({ at: 0.1, dur: 2.6, f: hz(pitch(0, -1)), gain: 0.06, attack: 0.3, verb: 0.4 });
     this.swell([pitch(0), pitch(2), pitch(3), pitch(5)], now + 0.15, 3.2, 0.035);
+  }
+
+  /** The music steps back for `hold` seconds, then returns. Overlapping calls keep the deeper, longer one. */
+  private duck(to: number, hold: number) {
+    const now = this.ctx!.currentTime, g = this.padDuck.gain;
+    this.duckTo = now < this.duckEnd ? Math.min(to, this.duckTo) : to;
+    this.duckEnd = Math.max(this.duckEnd, now + hold);
+    g.cancelScheduledValues(now);
+    g.setTargetAtTime(this.duckTo, now, 0.2);
+    g.setTargetAtTime(1, this.duckEnd, 1.2);
   }
 
   /** A short pad chord on the effects bus (plays even when music is off). */
@@ -723,12 +734,37 @@ class Sound {
     }
   }
 
-  /** Medal i stamped on the result card: the same soft stamp, each with a higher note (F#, A, D). */
+  /** Medal i thumps down: the same soft stamp, each with a higher note (F#, A, D) and its own material.
+   *  Solved is wood and a warm bell, par has a shimmer of gold, flawless sparkles and blooms. */
   medal(i: 0 | 1 | 2) {
+    const ctx = this.live();
+    if (!ctx) return;
     const v = vary();
-    this.tone({ dur: 0.14, f: 150 * v, f1: 85 * v, glide: 0.08, gain: 0.2 });
-    this.noise({ type: 'lowpass', dur: 0.06, f: 800 * v, q: 0.7, gain: 0.2 });
+    this.duck(0.55, 0.9);
+    this.tone({ dur: 0.18, f: 150 * v, f1: 78 * v, glide: 0.1, gain: 0.22, verb: 0.08 });
+    this.noise({ type: 'lowpass', dur: 0.07, f: 800 * v, q: 0.7, gain: 0.2 });
     this.bell([2, 3, 5][i], 0.5 + i * 0.06, 1, 0.02, true);
+    if (i === 0) {
+      this.tone({ dur: 0.13, f: 340 * v, f1: 300 * v, gain: 0.09, verb: 0.12 });
+      this.noise({ dur: 0.09, f: 340 * v, q: 7, gain: 0.2, verb: 0.12 });      // the hollow of the wood
+      this.bell(2, 0.26, 0, 0.02, true);                                       // the same note an octave down
+      this.pluck(0, 0.06, 0.12, 0.9);
+    } else if (i === 1) {
+      this.noise({ dur: 0.025, f: 1700 * v, q: 3, gain: 0.09 });               // coin on the table
+      this.tone({ dur: 0.14, f: 2430, gain: 0.007 });
+      this.bell(5, 0.24, 1, 0.1, true);
+      [10, 12, 13, 12, 13, 15].forEach((d, k) => this.tone({
+        at: 0.07 + k * 0.06, dur: 0.5, f: hz(pitch(d, 1)), gain: 0.017 - k * 0.0015, attack: 0.012, verb: 0.35,
+      }));
+    } else {
+      this.noise({ dur: 0.02, f: 2800, q: 3, gain: 0.08 });
+      this.bell(3, 0.24, 1, 0.02, true);
+      // Little lights thrown up and scattered, then the chord opens behind them.
+      [7, 8, 10, 12, 13, 15, 12, 17].forEach((d, k) => this.tone({
+        at: 0.08 + k * 0.065, dur: 0.35 + k * 0.03, f: hz(pitch(d, 1)), gain: 0.024 - k * 0.0014, attack: 0.003, verb: 0.4,
+      }));
+      this.swell([pitch(0, 1), pitch(2, 1), pitch(3, 1), pitch(5, 1)], ctx.currentTime + 0.1, 2, 0.013);
+    }
   }
 
   /** Achievement toast: a quick, skipping four-note fanfare with a pop on the last one. Under 1 s. */
@@ -753,6 +789,74 @@ class Sound {
     this.lastScrub = ctx.currentTime;
     this.tone({ dur: 0.025, f: 820 * vary(), gain: 0.03 });
     this.noise({ dur: 0.012, f: 2300, q: 3, gain: 0.04, attack: 0.001 });
+  }
+
+  // --- The house, the gifts, the ending (GAME_PLAN §33–§35) ----------------------------------------
+
+  /** Brick `step` (from 0) of a house laid: a clay thock and the next note up, D3 to B5 over fifteen. */
+  brickLaid(step: number) {
+    const v = vary(), deg = Math.min(17, Math.max(0, Math.floor(step) || 0)) - 5;
+    this.tone({ dur: 0.1, f: 240 * v, f1: 150 * v, glide: 0.06, gain: 0.16, verb: 0.06 });
+    this.noise({ dur: 0.07, f: 560 * v, q: 1.5, gain: 0.26 });
+    this.noise({ at: 0.015, dur: 0.05, f: 1200 * v, q: 0.8, gain: 0.04 });     // grit settling
+    this.pluck(deg, 0.14, 0.03, 0.9);
+    if (deg < 0) this.pluck(deg + 5, 0.04, 0.03, 0.6);                         // a phone can't carry the low ones alone
+  }
+
+  /** A gift opening: the box wobbles three times, harder each time, pops at 0.8 s and lets out a warm chord. */
+  gift() {
+    const ctx = this.live();
+    if (!ctx) return;
+    this.duck(0.3, 1.9);
+    [0, 0.27, 0.52].forEach((at, i) => {
+      const f = i % 2 ? 290 : 240, a = 0.6 + i * 0.2;
+      this.tone({ at, dur: 0.08, f, f1: f * 0.8, gain: 0.11 * a });
+      this.noise({ at, dur: 0.05, f: f * 2.6, q: 3, gain: 0.16 * a });
+      this.noise({ at: at + 0.09, dur: 0.04, f: f * 3, q: 3, gain: 0.07 * a }); // and rocks back
+    });
+    this.noise({ dur: 0.8, f: 450, f1: 1900, q: 1.2, gain: 0.045, attack: 0.7, shape: 'swell', verb: 0.1 });
+    const pop = 0.8;
+    this.tone({ at: pop, dur: 0.09, f: 300, f1: 880, glide: 0.05, gain: 0.17, verb: 0.15 });
+    this.noise({ at: pop, type: 'highpass', dur: 0.035, f: 1600, q: 0.7, gain: 0.12, attack: 0.001 });
+    this.noise({ at: pop, type: 'lowpass', dur: 0.09, f: 500, q: 0.7, gain: 0.2 });
+    [0, 2, 3, 5, 7].forEach((d, i) => this.pluck(d, 0.13 - i * 0.01, pop + 0.05 + i * 0.07, 1));
+    [12, 15, 13].forEach((d, i) => this.tone({ at: pop + 0.3 + i * 0.1, dur: 0.5, f: hz(pitch(d, 1)), gain: 0.014, attack: 0.004, verb: 0.4 }));
+    this.tone({ at: pop + 0.03, dur: 1.2, f: hz(pitch(0)), gain: 0.06, attack: 0.03, verb: 0.2 });
+    this.swell([pitch(0), pitch(2), pitch(3), pitch(5)], ctx.currentTime + pop + 0.03, 1.6, 0.026);
+  }
+
+  /** The roof is on: a thock, then B minor, A, and home to D, with the top line climbing. About 3 s. */
+  houseDone() {
+    const ctx = this.live();
+    if (!ctx) return;
+    this.duck(0.2, 2.8);
+    this.tone({ dur: 0.2, f: 130, f1: 70, glide: 0.11, gain: 0.26, verb: 0.08 });
+    this.noise({ type: 'lowpass', dur: 0.1, f: 650, f1: 260, q: 0.7, gain: 0.32 });
+    const chords: [at: number, bass: number, notes: number[], top: number][] =
+      [[0.18, -6, [-1, 0, 2], 4], [0.62, -7, [0, 1, 3], 6], [1.06, -5, [0, 2, 3, 5], 7]];
+    for (const [at, bass, notes, top] of chords) {
+      const home = bass === -5;
+      notes.forEach((d, i) => this.pluck(d, home ? 0.1 : 0.085, at + i * 0.018, home ? 1.4 : 0.42));
+      this.bell(top, home ? 0.62 : 0.45, 1, at, true);
+      this.tone({ at, dur: home ? 2 : 0.5, f: hz(pitch(bass, 1)), type: 'triangle', gain: 0.07, attack: 0.02, verb: 0.2 });
+    }
+    this.bell(10, 0.3, 1, 1.36, true);
+    this.swell([pitch(0), pitch(2), pitch(3), pitch(5), pitch(7)], ctx.currentTime + 1, 2.3, 0.019);
+  }
+
+  /** Lamp `i` (from 0) comes on: a small breath and a glow of a note, climbing lamp by lamp. */
+  lampOn(i: number) {
+    const k = Math.max(0, Math.floor(i) || 0) % 20, deg = k <= 10 ? k : 20 - k; // up two octaves, and back
+    this.noise({ dur: 0.12, f: 900, f1: 1700, q: 1.2, gain: 0.03, attack: 0.04, shape: 'swell' });
+    this.tone({ dur: 1.1, f: hz(pitch(deg, 1)), gain: 0.07, attack: 0.05, verb: 0.45 });
+    this.tone({ at: 0.02, dur: 0.6, f: hz(pitch(deg, 2)), gain: 0.02, attack: 0.03, verb: 0.45 });
+  }
+
+  /** The brick has a name: two quick notes and a small "mm". */
+  name() {
+    this.pluck(3, 0.07, 0, 0.1);
+    this.pluck(5, 0.1, 0.1, 0.4);
+    this.tone({ at: 0.1, dur: 0.22, f: hz(pitch(0, 1)), f1: hz(pitch(1, 1)), glide: 0.12, type: 'triangle', gain: 0.03, attack: 0.03 });
   }
 
   // --- Musical moves (GAME_PLAN §24; the phrases are in melody.ts) ---------------------------------
@@ -808,53 +912,40 @@ class Sound {
     return { src, g };
   }
 
-  // --- Ambient pad: overlapping chords that always share a tone with the last one.
+  // --- Music (GAME_PLAN §37; the tracks are in music.ts) -------------------------------------------
+
+  /** Start the music, with the track chosen so far. Once is enough; later calls do nothing. */
   startPad() {
     if (!this.ctx || this.padTimer) return;
-    this.nextChordAt = this.ctx.currentTime + 0.2;
-    this.padTimer = window.setInterval(() => this.schedulePad(), 500);
-    this.schedulePad();
+    this.band = createMusic(this.ctx, this.padDuck, this.white);
+    this.padTimer = window.setInterval(() => this.playMusic(), 250);
+    this.playMusic();
   }
 
-  private schedulePad() {
-    const ctx = this.ctx!;
-    if (ctx.state !== 'running' || ctx.currentTime < this.nextChordAt - 1) return;
-    // Turned off: build nothing. nextChordAt goes stale, so music turned back on starts at once.
+  /** The track for the theme on screen; crosses over in about 2 s, at the next half bar. Remembered if the
+   *  music hasn't started or is off. The same values again do nothing. */
+  setTrack(name: TrackName, where: Where) {
+    if (name === this.track && where === this.where) return;
+    this.track = name;
+    this.where = where;
+    this.playMusic();
+  }
+
+  /** The ending's own piece: 69 s, then a soft loop until this is called with false, which brings the
+   *  track back (the latest setTrack, also if it came during the ending). */
+  ending(on: boolean) {
+    if (on === this.finale) return;
+    this.finale = on;
+    this.playMusic();
+  }
+
+  private playMusic() {
+    if (!this.band || this.ctx!.state !== 'running' || this.suspended) return;
+    // Turned off: build nothing. Turned back on, it picks up with a fresh phrase at once.
     if (!this.music || this.level.music * this.level.master === 0) return;
-    const cands = [[0, 2, 4], [1, 3, 5], [2, 4, 6], [-1, 1, 3], [0, 3, 5]]
-      .filter((c) => c.some((x) => this.chord.includes(x)) && c.join() !== this.chord.join());
-    this.chord = cands[(Math.random() * cands.length) | 0];
-    const t = Math.max(this.nextChordAt, ctx.currentTime + 0.05);
-    for (const d of this.chord) this.padVoice(pitch(d), t, 14);
-    if (Math.random() < 0.3) this.bell(this.chord[2] + 5, 0.25, 0, 4 + Math.random() * 4, false, true);
-    this.nextChordAt = t + 10;
-  }
-
-  private padVoice(m: number, t: number, dur: number) {
-    const ctx = this.ctx!;
-    const f = ctx.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = 900;
-    f.Q.value = 0.4;
-    const lfo = ctx.createOscillator(), lg = ctx.createGain();
-    lfo.frequency.value = 0.06;
-    lg.gain.value = 350;
-    lfo.connect(lg).connect(f.frequency);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.04, t + dur * 0.4);
-    g.gain.linearRampToValueAtTime(0, t + dur);
-    const oscs = ([['triangle', 0], ['sine', 7], ['sine', -5]] as const).map(([type, det]) => {
-      const o = ctx.createOscillator();
-      o.type = type;
-      o.frequency.value = hz(m);
-      o.detune.value = det;
-      o.connect(f);
-      return o;
-    });
-    f.connect(g);
-    g.connect(this.padDuck);
-    for (const o of [...oscs, lfo]) { o.start(t); o.stop(t + dur + 0.1); }
+    this.band.setTrack(this.track, this.where);
+    this.band.ending(this.finale);
+    this.band.tick();
   }
 }
 
