@@ -1,0 +1,18 @@
+{
+  "id": "C07",
+  "name": "Slippery Edge",
+  "caption": "Look at what waits at the end of the ice.",
+  "map": [
+    "S#####",
+    "..i##.",
+    "..i##.",
+    "..###.",
+    "...##G"
+  ],
+  "par": 15,
+  "solution": "RRDRDLURULLDRDR",
+  "shortest": 1,
+  "decoys": {
+    "onto the ice sideways: nothing waits there to stop you": "RRDL"
+  }
+}

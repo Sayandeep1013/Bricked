@@ -1,0 +1,185 @@
+/* Design tokens. One block per theme holds the raw colours; everything else derives from them once.
+   Any element can carry data-theme, not only <html>: the chapter map scopes each page to its own
+   chapter, so derived tokens are declared on [data-theme] too (a custom property is resolved where it
+   is declared, so :root alone would leak the root theme into a nested one).
+   Channel tokens (--*-rgb) are space separated, for rgb(var(--ink-rgb) / 0.2). */
+
+/* ---------- raw colours ----------
+   Ground, brick and stone match PALETTES in src/render/palette.ts; change both together. Night's
+   stones are lit brighter than its board tiles, because they carry text. */
+:root, [data-theme='mustard'] {
+  color-scheme: light;
+  --ground-rgb: 227 220 78;
+  --ground-2-rgb: 217 207 58;
+  --ink-rgb: 107 92 12;
+  --ink-2-rgb: 84 70 6;        /* a darker base, so translucent text stays readable outdoors */
+  --ink-hi-rgb: 58 47 0;       /* ink under high contrast */
+  --on-ink: #f7ee5c;           /* text on an ink-filled button */
+  --card-rgb: 247 238 92;
+  --sheet: #f4eb63;
+  --well-a: #ece55a;           /* sunken areas such as the guide's demo window */
+  --well-b: #ddd548;
+  --accent-rgb: 211 38 30;
+  --on-accent: #fff6e6;
+  --danger: #b3221a;
+  --gold-rgb: 201 162 39;
+  --gold-ink: #775a05;
+  --over-rgb: 138 68 18;       /* over par: warm enough to notice, never alarming */
+  --halo: 247, 238, 92;        /* comma list, used as rgba(var(--halo), a) */
+  --flash-rgb: 255 250 205;
+  --lift-rgb: 255 255 255;     /* hover and "available" washes */
+  --shadow-rgb: 120 100 10;
+  --scrim-rgb: 80 68 6;
+  --knob: #fffbe0;
+  --brick-top: #e6513d; --brick-left: #d5332a; --brick-right: #ab241b;
+  --stone-top: #f7ee5c; --stone-left: #e2cf2a; --stone-right: #bfa81e; --stone-ink-rgb: 84 70 6;
+}
+
+[data-theme='coral'] {
+  color-scheme: light;
+  --ground-rgb: 240 163 138;
+  --ground-2-rgb: 229 140 115;
+  --ink-rgb: 98 37 24;
+  --ink-2-rgb: 82 28 17;
+  --ink-hi-rgb: 54 14 6;
+  --on-ink: #ffe9d2;
+  --card-rgb: 253 228 200;
+  --sheet: #fbdcc0;
+  --well-a: #f3b196;
+  --well-b: #e6977c;
+  --accent-rgb: 9 88 86;
+  --on-accent: #eefaf6;
+  --danger: #8e1414;
+  --gold-rgb: 214 168 72;
+  --gold-ink: #5e3f06;
+  --over-rgb: 116 34 16;
+  --halo: 253, 228, 200;
+  --flash-rgb: 255 244 226;
+  --lift-rgb: 255 255 255;
+  --shadow-rgb: 122 46 26;
+  --scrim-rgb: 74 24 14;
+  --knob: #fff6ea;
+  --brick-top: #d9402f; --brick-left: #bf2e22; --brick-right: #932017;
+  --stone-top: #f8e6c2; --stone-left: #e5c796; --stone-right: #c29c69; --stone-ink-rgb: 98 37 24;
+}
+
+[data-theme='mint'] {
+  color-scheme: light;
+  --ground-rgb: 183 222 196;
+  --ground-2-rgb: 159 206 177;
+  --ink-rgb: 28 78 60;
+  --ink-2-rgb: 20 62 47;
+  --ink-hi-rgb: 5 38 27;
+  --on-ink: #e9f9ee;
+  --card-rgb: 232 248 236;
+  --sheet: #def3e4;
+  --well-a: #c6e7d1;
+  --well-b: #a9d5ba;
+  --accent-rgb: 196 54 38;
+  --on-accent: #fff6ee;
+  --danger: #a9251b;
+  --gold-rgb: 198 156 44;
+  --gold-ink: #6a5106;
+  --over-rgb: 140 62 24;
+  --halo: 232, 248, 236;
+  --flash-rgb: 255 255 240;
+  --lift-rgb: 255 255 255;
+  --shadow-rgb: 24 78 58;
+  --scrim-rgb: 14 52 38;
+  --knob: #fbfffc;
+  --brick-top: #e8543f; --brick-left: #d2362b; --brick-right: #a5261c;
+  --stone-top: #fbf3dc; --stone-left: #e4d8b8; --stone-right: #c2b48e; --stone-ink-rgb: 28 78 60;
+}
+
+/* Night: warm dark olive with lamp-lit cards. Depth comes from lighter surfaces, not from shadows. */
+[data-theme='night'] {
+  color-scheme: dark;
+  --ground-rgb: 38 34 22;
+  --ground-2-rgb: 28 25 16;
+  --ink-rgb: 246 231 184;
+  --ink-2-rgb: 246 231 184;
+  --ink-hi-rgb: 255 250 232;
+  --on-ink: #2b2512;
+  --card-rgb: 60 54 35;
+  --sheet: #332d1c;
+  --well-a: #3b3521;
+  --well-b: #2b2617;
+  --accent-rgb: 255 125 97;
+  --on-accent: #2e0f07;
+  --danger: #ff9180;
+  --gold-rgb: 240 196 92;
+  --gold-ink: #f5d27c;
+  --over-rgb: 244 166 112;
+  --halo: 38, 34, 22;
+  --flash-rgb: 255 222 140;
+  --lift-rgb: 255 236 180;
+  --shadow-rgb: 0 0 0;
+  --scrim-rgb: 8 7 3;
+  --knob: #fff6d8;
+  --brick-top: #f57c62; --brick-left: #d94e3a; --brick-right: #9e3023;
+  --stone-top: #d9bd6c; --stone-left: #9c8342; --stone-right: #6c5928; --stone-ink-rgb: 44 36 14;
+}
+
+/* ---------- preferences ---------- */
+:root {
+  /* Type scale: every size is calc(Npx * var(--ts)), so Larger text needs no per-screen rules. */
+  --ts: 1;
+  --soft-a: 0.86;
+  --faint-a: 0.72;
+  --wash-a: 0.08;
+  --line-a: 0.13;
+  --edge-a: 0;        /* outline around cards and stones; only drawn under high contrast */
+  --card-a: 0.94;
+  --radius: 20px;
+}
+:root[data-text='large'] { --ts: 1.15; }
+:root[data-contrast='high'] {
+  --soft-a: 1;
+  --faint-a: 0.9;
+  --wash-a: 0.14;
+  --line-a: 0.5;
+  --edge-a: 0.85;
+  --card-a: 1;
+}
+/* The stronger ink is per theme, so a nested theme has to pick up its own. */
+:root[data-contrast='high'], [data-contrast='high'] [data-theme] {
+  --ink-rgb: var(--ink-hi-rgb);
+  --ink-2-rgb: var(--ink-hi-rgb);
+}
+
+/* ---------- derived ---------- */
+:root, [data-theme] {
+  --ground: rgb(var(--ground-rgb));
+  --ground-2: rgb(var(--ground-2-rgb));
+  --bg: var(--ground);
+  --ink: rgb(var(--ink-rgb));
+  --ink-soft: rgb(var(--ink-2-rgb) / var(--soft-a));
+  --ink-faint: rgb(var(--ink-2-rgb) / var(--faint-a));
+  --ink-wash: rgb(var(--ink-rgb) / var(--wash-a));
+  --line: rgb(var(--ink-rgb) / var(--line-a));
+  --edge: rgb(var(--ink-rgb) / var(--edge-a));
+  --card: rgb(var(--card-rgb) / var(--card-a));
+  --pill: rgb(var(--card-rgb) / 0.92);
+  --tile: rgb(var(--card-rgb) / 0.55);
+  --tile-solved: rgb(var(--card-rgb) / 0.9);
+  --accent: rgb(var(--accent-rgb));
+  --gold: rgb(var(--gold-rgb));
+  --over: rgb(var(--over-rgb));
+  --lift: rgb(var(--lift-rgb) / 0.14);
+  --scrim: rgb(var(--scrim-rgb) / 0.24);
+  --shadow-s: 0 5px 18px rgb(var(--shadow-rgb) / 0.14);
+  --shadow-m: 0 12px 44px rgb(var(--shadow-rgb) / 0.2);
+  --shadow-up: 0 -10px 40px rgb(var(--shadow-rgb) / 0.16);
+  /* The three medals, in order. Use these wherever medals appear. */
+  --medal-solved: rgb(var(--ink-rgb));
+  --medal-par: rgb(var(--gold-rgb));
+  --medal-flawless: rgb(var(--accent-rgb));
+}
+/* On a dark ground a shadow needs to be denser to read at all. */
+[data-theme='night'] {
+  --lift: rgb(var(--lift-rgb) / 0.1);
+  --scrim: rgb(var(--scrim-rgb) / 0.6);
+  --shadow-s: 0 5px 18px rgb(0 0 0 / 0.34);
+  --shadow-m: 0 12px 44px rgb(0 0 0 / 0.5);
+  --shadow-up: 0 -10px 40px rgb(0 0 0 / 0.45);
+}

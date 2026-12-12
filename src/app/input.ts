@@ -17,23 +17,41 @@ export interface InputHandlers {
   tap(x: number, y: number): void;
   /** Tab only switches cubes while the brick is split; otherwise it keeps its browser meaning. */
   canSwitch?(): boolean;
+  /** Any press on the board or key. True = it was used up (it ended "watch it solved"). */
+  touch(): boolean;
 }
 
-/** A drag this long locks its direction (§6.1). */
-const LOCK_PX = 24;
-/** Dragging back this close to the start unlocks, so the player can cancel or pick again. */
-const UNLOCK_PX = 12;
+export type Sensitivity = 'low' | 'normal' | 'high';
+export interface InputOptions {
+  sensitivity?: Sensitivity;
+  /** False with the on-screen pad: drags on the canvas do nothing, taps still pick cubes. */
+  swipe?: boolean;
+}
+
+interface Feel {
+  /** A drag this long locks its direction (§6.1, §19). */
+  lock: number;
+  /** Dragging back this close to the start unlocks, so the player can cancel or pick again. */
+  unlock: number;
+  /** A drag that leans no clear way waits for this much travel before it locks anyway. */
+  tie: number;
+  /** A locked drag pulled back under this (along its direction) is disarmed: release does nothing. */
+  arm: number;
+  /** A quick flick counts even under `lock`: at least this long (px) and this fast (px per ms). */
+  flick: number;
+  flickSpeed: number;
+}
+/** Everything shrinks with the lock distance, but a flick always stays at least as long as a tap. */
+const FEEL: Record<Sensitivity, Feel> = {
+  low: { lock: 24, unlock: 12, tie: 44, arm: 14, flick: 12, flickSpeed: 0.45 },
+  normal: { lock: 18, unlock: 9, tie: 36, arm: 11, flick: 11, flickSpeed: 0.4 },
+  high: { lock: 12, unlock: 6, tie: 28, arm: 8, flick: 10, flickSpeed: 0.34 },
+};
 /** In true isometric the grid diagonals sit at ±30° from the screen axes, so a swipe straight along
  *  an axis is a coin flip between two directions. Until the drag leans one way, wait for more travel. */
 const TIE_MARGIN = 0.12;
-const TIE_PX = 44;
-/** A locked drag pulled back under this (along its direction) is disarmed: release does nothing. */
-const ARM_PX = 14;
 /** Shorter than this, with no lock, a release is a tap. */
 const TAP_PX = 10;
-/** A quick flick counts even under LOCK_PX: at least this long and this fast (px per ms). */
-const FLICK_PX = 12;
-const FLICK_SPEED = 0.45;
 /** Velocity is measured over the last part of the gesture only. */
 const FLICK_WINDOW_MS = 90;
 const SAMPLES = 8;
@@ -54,8 +72,11 @@ interface Drag {
 export class Input {
   private drag: Drag | null = null;
   private listeners: [EventTarget, string, EventListener][] = [];
+  private feel: Feel = FEEL.normal;
+  private swipe = true;
 
-  constructor(private canvas: HTMLCanvasElement, private h: InputHandlers) {
+  constructor(private canvas: HTMLCanvasElement, private h: InputHandlers, opts: InputOptions = {}) {
+    this.setOptions(opts);
     this.on(window, 'pointerdown', ((e: PointerEvent) => this.down(e)) as EventListener);
     this.on(window, 'pointermove', ((e: PointerEvent) => this.moved(e)) as EventListener);
     this.on(window, 'pointerup', ((e: PointerEvent) => this.up(e, false)) as EventListener);
@@ -69,6 +90,13 @@ export class Input {
     this.listeners.push([t, type, fn]);
   }
 
+  /** Live changes from the settings page. A drag in progress is dropped. */
+  setOptions(o: InputOptions) {
+    if (o.sensitivity) this.feel = FEEL[o.sensitivity];
+    if (o.swipe !== undefined) this.swipe = o.swipe;
+    this.cancel();
+  }
+
   // ---------------------------------------------------------------- pointer
 
   private down(e: PointerEvent) {
@@ -79,6 +107,7 @@ export class Input {
     if (!e.isPrimary) return;
     if (this.drag) this.cancel();
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (this.h.touch()) return;
     this.drag = {
       id: e.pointerId, x0: e.clientX, y0: e.clientY, lock: null, armed: false,
       st: new Float64Array(SAMPLES), sx: new Float64Array(SAMPLES), sy: new Float64Array(SAMPLES), n: 0,
@@ -90,17 +119,19 @@ export class Input {
     const d = this.drag;
     if (!d || d.id !== e.pointerId) return;
     this.sample(d, e);
+    if (!this.swipe) return;
+    const f = this.feel;
     const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
     const dist = Math.hypot(dx, dy);
     if (!d.lock) {
-      if (dist < LOCK_PX) return;
-      if (dist < TIE_PX && this.margin(dx, dy) < TIE_MARGIN) return;
+      if (dist < f.lock) return;
+      if (dist < f.tie && this.margin(dx, dy) < TIE_MARGIN) return;
       d.lock = this.classify(dx, dy);
       d.armed = true;
       this.h.ghost(d.lock);
       return;
     }
-    if (dist < UNLOCK_PX) {
+    if (dist < f.unlock) {
       d.lock = null;
       d.armed = false;
       this.h.ghost(null);
@@ -109,8 +140,8 @@ export class Input {
     // Locked: only the drag's extent along the locked direction matters, so a wobbly finger
     // never flips the roll to a neighbouring diagonal.
     const v = this.h.screenDir(d.lock);
-    let armed = dx * v.x + dy * v.y >= ARM_PX;
-    if (!armed && dist >= LOCK_PX) {
+    let armed = dx * v.x + dy * v.y >= f.arm;
+    if (!armed && dist >= f.lock) {
       // Swung well away from the locked diagonal (or crossed back through the start too fast to
       // unlock): the finger has clearly chosen another direction.
       const next = this.classify(dx, dy);
@@ -132,7 +163,7 @@ export class Input {
     }
     const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
     const dist = Math.hypot(dx, dy);
-    if (dist >= FLICK_PX && this.speed(d) >= FLICK_SPEED) { this.h.move(this.classify(dx, dy)); return; }
+    if (this.swipe && dist >= this.feel.flick && this.speed(d) >= this.feel.flickSpeed) { this.h.move(this.classify(dx, dy)); return; }
     if (dist < TAP_PX) this.h.tap(e.clientX, e.clientY);
   }
 
@@ -189,6 +220,8 @@ export class Input {
     if (!this.h.enabled() || e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts alone
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    // A held key (H, which may have started the watch) doesn't end it again.
+    if (!e.repeat && this.h.touch()) { e.preventDefault(); return; }
     const m = KEYS[e.code];
     if (m === 'T' && (e.shiftKey || (t && t.tagName === 'BUTTON') || !(this.h.canSwitch?.() ?? true))) return;
     if (m) {

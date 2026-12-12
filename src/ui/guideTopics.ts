@@ -2,9 +2,10 @@
 // Every script was checked with the reference rules (claude-workspace/level-lab/rules.mjs):
 // falls rewind in soft mode, so a failing move is shown and the script carries on from before it.
 // `|` in a script means: pause, reset to the start, play on (used to show a wrong try, then the right one).
+import { CHAPTER2 } from '../../levels';
 import type { LegendEntry, LevelDef } from '../core/level';
 
-export type Topic = 'roll' | 'goal' | 'glass' | 'soft' | 'bridge' | 'firm' | 'toggle' | 'split' | 'rejoin' | 'fall';
+export type Topic = 'roll' | 'goal' | 'glass' | 'soft' | 'bridge' | 'firm' | 'toggle' | 'split' | 'rejoin' | 'fall' | 'sand' | 'ice';
 
 export interface TopicCard {
   title: string;
@@ -169,12 +170,39 @@ export const TOPICS: Record<Topic, TopicCard> = {
     },
     script: 'RRRTUD|RRRRD',
   },
+  sand: {
+    title: 'Sandstone',
+    chip: 'Sandstone',
+    lines: [
+      'Sandstone holds you once. Roll off it and it crumbles away.',
+      'There is no going back the same way, unless you undo.',
+    ],
+    chips: ['roll', 'ice', 'split'],
+    // cross it, try to go back (nothing there), carry on to the goal
+    def: { id: 'guide-sand', name: 'Sandstone', map: ['Scc###G'], par: 4, solution: 'RRRR', shortest: 1 },
+    script: 'RRLRR',
+  },
+  ice: {
+    title: 'Ice',
+    chip: 'Ice',
+    lines: [
+      'With nothing but ice under it, the brick keeps sliding the way it was going.',
+      'It stops as soon as any part of it reaches another tile.',
+    ],
+    chips: ['roll', 'sand', 'glass'],
+    // slide the length of the ice, catch the floor, stand up on the goal
+    def: { id: 'guide-ice', name: 'Ice', map: ['Siiii#G'], par: 2, solution: 'RR', shortest: 1 },
+    script: 'RR',
+  },
 };
 
-/** Teaching order (the order of GAME_PLAN §8). */
-export const ALL_TOPICS: readonly Topic[] = ['roll', 'goal', 'fall', 'glass', 'soft', 'bridge', 'firm', 'toggle', 'split', 'rejoin'];
+/** Teaching order (the order of GAME_PLAN §8 and §26). */
+export const ALL_TOPICS: readonly Topic[] = ['roll', 'goal', 'fall', 'glass', 'soft', 'bridge', 'firm', 'toggle', 'split', 'rejoin', 'sand', 'ice'];
 
-/** Where each idea first appears in Chapter 1. */
+/** The first Chapter 2 level with this map character. */
+const firstWith = (ch: string) => CHAPTER2.find((l) => l.map.some((r) => r.includes(ch)))?.id ?? '';
+
+/** Where each idea first appears. */
 const FIRST_SEEN: Record<string, Topic[]> = {
   L01: ['roll', 'goal'],
   L02: ['fall'], // L02's straight-at-it try ends off the edge: the first fall most players meet
@@ -184,6 +212,8 @@ const FIRST_SEEN: Record<string, Topic[]> = {
   L09: ['toggle'],
   L11: ['split'],
   L12: ['rejoin'],
+  [firstWith('c')]: ['sand'],
+  [firstWith('i')]: ['ice'],
 };
 
 /** The topics a level introduces for the first time (empty for most levels). */

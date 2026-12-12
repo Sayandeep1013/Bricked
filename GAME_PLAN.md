@@ -1,8 +1,8 @@
 # BRICKED — Game Plan & Handoff Document
 
 > **Working title:** *Bricked* (a calm rolling-block puzzle in Seamline's world).
-> **Status:** v0.1.0 in progress (2026-12-12): all 15 levels playable in the browser with the polish pass (physical falls,
-> square goal, one-piece brick, textures, tile guide, coach, level-complete moment). 126 tests green. Owner is playtesting.
+> **Status:** v0.2.0 (2026-12-12): Part II is built. 27 levels in two chapters, all passing the level checker (§29), and the
+> whole v2 feature set (§17). 386 tests green. Chapter 2 and the v2 features have not been playtested by a person yet.
 > **Last updated:** 2026-12-12
 > **Purpose of this file:** the single source of truth. Paste it into any new chat (or hand it to a developer) and they have
 > everything: concept, rules, every interaction, all 15 levels with verified solutions, tech stack, milestones, open decisions.
@@ -286,17 +286,17 @@ glass + bridge → split → rejoin → two cubes, two plates → light feet →
 | 2 | Stand Up | Arrive standing; shift your footing | 5 | 1 | 0 |
 | 3 | The Long Way Round | Leave the goal line to come back right | 6 | 1 | 0 |
 | 4 | Narrow Way | You can only turn a corner standing | 11 | 1 | 0 |
-| 5 | Glass | Glass holds you lying, not standing | 7 | 1 | 0 |
-| 6 | Thin Ice | Thread floor islands through glass | 14 | 1 | 0 |
+| 5 | Glass | Glass holds you lying, not standing | 6 | 1 | 0 |
+| 6 | Thin Ice | Thread floor islands through glass | 10 | 1 | 0 |
 | 7 | First Bridge | A plate slides a bridge in | 6 | 1 | 0 |
 | 8 | Heavy Step | Firm plates need you standing | 10 | 1 | 0 |
 | 9 | In Order | Plates can close bridges too | 16 | 1 | 0 |
 | 10 | Glasshouse | Stand on a plate inside glass | 15 | 1 | 0 |
-| 11 | Halves | The split | 5 | 1 | 6 |
+| 11 | Halves | The split | 8 | 1 | 7 |
 | 12 | Rejoin | Where and how the halves meet | 13 | 1 | 14 |
 | 13 | Two Hands | Each half opens the other's way | 14 | 2 | 16 |
 | 14 | Light Feet | Cubes can cross glass | 13 | 1 | 9 |
-| 15 | Keystone | Everything | 22 | 4 | 14 |
+| 15 | Keystone | Everything | 26 | 4 | 14 |
 
 Total first-chapter playtime: about 25–35 minutes.
 
@@ -340,44 +340,47 @@ S#######
 ##.....#
 ##.....#
 ##.....#
-.......#
-.......#
+......##
+......##
 .......G
 ```
 - **Solution (par 11):** `D R U` (shift footing on the pad, as in L2) → `R R R R` (along the ledge, arriving **standing** on the
-  corner `(7,0)`) → `D D D D` (down the column into the bowl).
+  corner `(7,0)`) → `D D D D` (down the column into the goal).
 - **Decoy:** run straight, `R R R R R`: the brick reaches the corner lying across it and tips off the end.
+- The wide spot near the end lets you change footing at the wrong moment.
 
 ### L5 — Glass *(teaches: glass holds you lying, not standing)*
 ```
-S##g##gG
-##......
-##......
+S##g##G
+####g##
+##.....
 ```
-- **Solution (par 7):** `D R U` (footing shift) → `R R R R`: lying over each glass tile, standing only on floor.
-- **Decoy:** straight on, `R R`: the brick stands on `(3,0)`, glass, and cracks it.
-- **Caption:** *"Glass holds you lying down, not standing up."*
+- **Solution (par 6):** `R D R` (lie down, roll down a row, stand at `(3,1)`) → `R` (lie **across the glass** `(4,1)`) →
+  `U R` (roll back up, stand in the goal).
+- **Decoy:** straight on, `R R`: the brick stands on glass `(3,0)` and cracks it. Without the glass, straight on would win in 4,
+  so the glass is the whole puzzle. (In the first version the glass changed nothing: the checker's rule Q3 found it.)
+- **Caption:** *"Glass holds you lying down. Not standing."*
 
-### L6 — Thin Ice *(twist: a glass field with three floor islands; every crossing is made lying)*
+### L6 — Thin Ice *(twist: a glass field with floor islands; every crossing is made lying)*
 ```
 S###g#..
 ###ggg..
-..#g##g#
+###g##g#
 ..#ggggG
 ```
-- **Solution (par 14):** `R R D L D R U R U L D R D R`. The brick stands only on floor: `(3,0)` → `(2,3)` → `(5,2)` → `(4,2)` →
-  the bowl, and every move between them is made lying across glass.
-- **Decoys:** `R R D D` tips up onto glass `(3,3)` and cracks it; `R R D L D R R` stands up on the middle glass `(5,3)` and cracks it.
+- **Solution (par 10):** `D R U R D D R R D R`. The brick stands only on floor, and crosses the glass lying down.
+- **Decoys:** `R R D D` tips up onto glass and cracks it; `D R U R D R` stands up one pane too early.
+- Softened from par 14: it was a spike between L5 and L7 (rule C6).
 
 ### L7 — First Bridge *(teaches: a plate slides a bridge in)*
 ```
 S##AA#G
-.#o....
-.##....
+##o....
+###....
 ```
 - Beam **A** starts **out**. Soft plate **o** `(2,1)`: opens A.
 - **Solution (par 6):** `R D U R R R`. Lie along x, roll down onto the plate (the beam slides in with a chime), roll back up,
-  stand at `(3,0)` on the new beam, then roll into the bowl.
+  stand at `(3,0)` on the new beam, then roll into the goal.
 - **Decoy:** `R R` straight onto the empty slot: the brick falls through.
 
 ### L8 — Heavy Step *(teaches: firm plates need the brick standing)*
@@ -396,14 +399,14 @@ S###AAG
 ### L9 — In Order *(teaches: a plate can close a bridge too; order matters)*
 ```
 ......1......
-......#......
+......###....
 S######AA#BBG
 ...#.........
 ...2.........
 ```
 - Beams **A** and **B** start **out**. Soft plate **1** `(6,0)`: opens B **and closes A**. Soft plate **2** `(3,4)`: opens A.
 - **Solution (par 16):** `R R R R U D` (skip the first spur, go up the far spur onto plate 1: B in, A stays out) →
-  `L L D U` (back to the first spur, down onto plate 2: A in) → `R R R R R R` (over A, over B, into the bowl).
+  `L L D U` (back to the first spur, down onto plate 2: A in) → `R R R R R R` (over A, over B, into the goal).
 - **Decoys:** press them in the order you meet them, `R R D U R R U D R`: plate 1 slides A back out and the brick falls through;
   skip both, `R R R R R`: the brick falls through A's empty slot.
 - No dead states: every wrong order can be fixed by pressing again.
@@ -422,20 +425,20 @@ S###......
 - **Decoys:** `R R D D` stands up on glass `(3,3)` and cracks it; `R D R R R R` heads for the bridge first and falls through the
   empty slot.
 
-### L11 — Halves *(teaches: the split)*
+### L11 — Halves *(teaches: the split, and switching halves)*
 ```
-S##%.#
-.....#
-.....#
-.....#
-.....G
+S##%..##
+.......#
+.......#
+.......#
+.......G
 ```
-- Split tile `(3,0)`: cubes go to **a** `(5,0)` and **b** `(5,3)`.
-- **Solution (par 5):** `R R` (stand on the split tile: the brick parts along its seam, the halves glide to their markers) →
-  `D D` (cube a down the column; it meets b and they rejoin lying along y) → `D` (stand up in the bowl).
-- **Decoy:** `R R T U U D D D`: bring b up instead; they rejoin at the top, and the brick reaches the bowl lying and tips off
-  the end.
-- **Caption:** *"Tap a half to move it."*
+- Split tile `(3,0)`: cubes go to **a** `(7,2)` and **b** `(6,0)`.
+- **Solution (par 8):** `R R` (stand on the split tile: the brick parts, the halves glide to their markers) → `D` (a makes room) →
+  `T` (switch) → `R D D` (b comes over and down until it meets a: they rejoin lying along y) → `D` (stand up in the goal).
+- **Decoy:** `R R T R D D D`: bring only one half over; they rejoin too high and the brick reaches the goal lying.
+- You can't finish without switching halves, which the first version allowed.
+- **Caption:** *"The split tile parts you. Halves rejoin side by side."*
 
 ### L12 — Rejoin *(teaches: where and which way the halves meet decides what you can do next)*
 ```
@@ -475,38 +478,37 @@ S##%.....
 S##%.....
 .........
 .........
-..#g.g#..
-...ggg...
+..#..g#..
+..gggg...
 ....g....
 ....#....
 ....G....
 ```
 - Split tile `(3,0)`: cubes go to **a** `(2,3)` and **b** `(6,3)`.
-- **Solution (par 13):** `R R` (split) → `R D R D D` (a crosses the glass funnel to the floor tile `(4,6)`) → `T` →
-  `L D L D` (b follows down the other side; they rejoin lying along y on glass + floor) → `D` (stand up in the bowl).
-- **Decoy:** `R R R D R D D T L D L D U`: rejoined correctly, then tipping up backwards stands the brick on glass `(4,4)`: crack.
-- **Caption:** *"Halves are light."*
+- **Solution (par 13):** `R R` (split) → `D R R D D` (a crosses the glass to the floor tile `(4,6)`) → `T` → `L D L D` (b follows
+  down the other side; they rejoin lying along y on glass + floor) → `D` (stand up in the goal).
+- **Decoy:** `R R D R R D D T L D L D U`: rejoined correctly, then tipping up backwards stands the brick on glass: crack.
 
 ### L15 — Keystone *(finale: everything)*
 ```
-S#gg#ggxAA%......
-##...............
-##........#.....q
+S##ggg##AA%......
+.###g#x#.........
+....####..#.....q
 ..........#BB####
 .............#...
 .............#...
 .............G...
 ```
-- Beams **A**, **B** start **out**. Firm plate **x** `(7,0)`: opens A. Soft plate **q** `(16,2)`: opens B.
+- Beams **A**, **B** start **out**. Firm plate **x** `(6,1)`: opens A. Soft plate **q** `(16,2)`: opens B.
   Split tile `(10,0)`: cubes go to **a** `(10,2)` and **b** `(16,3)`.
-- **Solution (par 22), in three acts:**
-  1. `D R U` (footing shift) → `R R R R` (lying over both glass pairs, standing up on the firm plate: A in) → `R R` (over A,
-     onto the split tile).
+- **Solution (par 26), in three acts:**
+  1. `R D R R R` (drop to the lower row, cross its glass lying, stand up on the firm plate: A in) → `L U R D R U R R` (back up, shift
+     footing, over A, onto the split tile).
   2. `D` (a steps down to the bridge head) → `T` → `U D` (b onto q and back: B in) → `L L L L` (b walks the lower ledge onto B).
-  3. `T` → `R` (a steps onto B beside b: they rejoin lying along x on the bridge) → `R` (stand at `(13,3)`) → `D D` (into the bowl).
-- **Decoys:** `R R` without the footing shift stands on glass `(3,0)`: crack; `D R U R R R R R R D R` sends cube a onto the
-  closed bridge.
+  3. `T` → `R` (a joins b on the bridge, lying along x) → `R` (stand at `(13,3)`) → `D D` (into the goal).
+- **Decoys:** `R R` stands on the first glass: crack; after the split, `D R` walks cube a onto the closed bridge.
 - Four shortest solutions (a's first step can come at several points).
+- The heavy plate is now a detour. In the first version it lay on the only path, so you pressed it without noticing.
 
 ### 8.1 Level definition of done
 Seamline's `docs/LEVEL_DESIGN.md` §8 checklist, adapted: solver at par (unique, or every alternative is only a reordering of
@@ -661,12 +663,16 @@ and animated in the order the rules applied it.
 | 2026-12-12 | Procedural shader textures (stone tiles, clay brick, frosted glass, wood beams, brushed brass rim); no image assets. Plates carry a coloured glyph that matches their bridge's slot pins, showing link and mode (open, close, toggle). | Owner: "proper textures"; the audit found the plate↔bridge link was invisible. |
 | 2026-12-12 | Tile guide: live looping demos with text below (10 topics), a "New tile" card the first time a level introduces one, and `?` buttons in the level select, the HUD and Settings. Coach hints on L01, L02, L11 and L12. | Owner: "explain the tiles with an animation and text below". |
 | 2026-12-12 | Restart is a 0.4 s hold. Undo animates, and undo during a move cancels that move. A solve is saved as soon as the rules say win. Swipes along a screen axis wait for a clear diagonal. Unlocking is "every solved level plus the first two unsolved". The sound-effects toggle no longer mutes the music. | Interaction audit. |
+| 2026-12-12 | Chapter 2 has two new tiles, crumbling sandstone and ice, in 12 levels. | Owner: "i like the crumbling sandstone and ice both". |
+| 2026-12-12 | Every level must pass the checker (§29). When one fails, the level changes, never the limit. L04–L07, L09, L11, L14 and L15 were reworked for it. | Owner: "make each level go through the checker so that it passes properly". |
+| 2026-12-12 | With the on-screen pad on a portrait screen, the board lifts just clear of the buttons. | Browser check: the pad hid the goal on a small phone. |
+| 2026-12-12 | In the app, photos and texts go through Android's share sheet, and shared level links point at the web version. | A WebView has no `navigator.share` and ignores downloads. |
 
 ---
 
 # Part II: v2, from a polished draft to a full game
 
-> **Status:** design for the owner's review (2026-12-12). Nothing in Part II has been built yet. The owner chose all three
+> **Status:** approved and built (2026-12-12), awaiting the owner's playtest. The owner chose all three
 > passes plus the level editor, Chapter 2 and photo mode with web/PWA, at the **playful** quirk level. Part I (§1–§16)
 > still holds unless a section below changes it. As in chapter 1, every new rule and level is defined and solver-verified
 > before code.
@@ -840,10 +846,252 @@ Settings are stored under `bricked.settings` (versioned and migrated; unknown ke
   
   Cells passed over while sliding do not fire plates (they are ice). A sliding cube stops before the other cube (no rejoin
   mid-slide; rejoin is checked where it stops). Sandstone left behind during a slide crumbles at the end of the move.
-  Events: `slide { from, to, dir }`, one per cell, and `crumble { at }`.
-- **12 levels** (C01–C12: about 5 for sandstone, about 5 for ice, 2 combined finales), designed in the level lab with the solver. Each one gets a written teaching point, an intended solution, par,
-  the shortest-solution count and decoys, and is added to §8's format before any code.
+  Events: `slide { who, from, to, dir }`, one per cell, and `crumble { at }`.
+- **12 levels** (C01–C12): five for sandstone, five for ice, two finales with both. Written up in §26.3.
 - Coral palette: warm coral ground, sand tiles, teal accents and a pale-gold goal rim.
+
+### 26.1 What the rules above left open, decided
+| Question | Rule (the simplest that fits the rest) |
+|---|---|
+| Does sandstone crumble on a winning move? | Yes, after the `win` event. `crumble` is always the last thing in a move, whatever the move did. |
+| Does a fall crumble anything? | No. A fall has no `crumble` event and the state goes back to before the move (E15). |
+| Do a switch and a refused step crumble anything? | No. Nothing moved. |
+| Does a rejoin on ice slide? | No. A rejoin isn't a landing (as in E11), so the joined brick stays put even with both halves on ice. Its next roll slides as usual. |
+| Can split targets be sandstone or ice? | No; the list in E8 is unchanged. Sandstone may be gone by a second split, and a half set down on ice has no direction to slide in. |
+| What does the fall after a slide look like? | The last `slide` event ends over the void, then `fall` with reason `'edge'`. `held` lists the cells still holding the piece where it stopped. |
+| What counts as a roll? | A roll that slides is one roll (§5). Slides and crumbles have no counter of their own. |
+
+**Order of events for one move** (§4.6 with the new steps): 1 land · **1b slide** · 2 support · 3 crack · 4 plates · 5 support
+again · 6 win or split · 7 rejoin · **8 crumble**.
+
+### 26.2 Interactions, defined
+**Matrix: the new tiles**
+
+| Tile ↓ / Body → | Standing brick | Lying brick | Moving cube | Idle cube |
+|---|---|---|---|---|
+| Sandstone, whole | rests | rests | rests | rests, stays whole |
+| Sandstone, when the piece leaves | crumbles | every sandstone cell it covered crumbles | crumbles | – |
+| Sandstone, crumbled | falls | falls (even with the other end held) | falls | – (it can't be there) |
+| Ice, under every cell | slides | slides | slides, stops before the other cube | – (it can't be there) |
+| Ice, under one end only | – | rests | – | – |
+
+**Matrix: where a slide ends**
+
+| Stops on ↓ / Body → | Standing brick | Lying brick (any cell) | Cube |
+|---|---|---|---|
+| Empty space, beam out, crumbled sandstone | falls | falls | falls |
+| Floor, beam in, whole sandstone | rests | rests | rests |
+| Glass | **cracks, falls** | rests | rests |
+| Soft plate | fires | fires | fires |
+| Firm plate | fires | nothing | nothing |
+| Goal | **wins** | no win | nothing |
+| Split tile | **splits** | nothing | nothing |
+| Right before the other cube | – | – | stops, rejoins |
+
+**Edge cases (each one has a unit test)**
+| # | Situation | Rule |
+|---|---|---|
+| N1 | Sliding off the ice into a void | Falls: standing, lying (even if the rear end is still on ice) or as a cube. |
+| N2 | Sliding onto a beam slot | Beam in: rests. Beam out: falls. |
+| N3 | Sliding onto glass | Standing: cracks it and falls. Lying or as a cube: rests. |
+| N4 | Sliding onto a plate | It fires where the piece stops, by the usual rule (soft: anything; firm: only standing). |
+| N5 | Sliding onto the goal | Standing: wins. Lying or as a cube: no win. |
+| N6 | Sliding onto the split tile | Standing: splits. Lying or as a cube: nothing. |
+| N7 | Sliding onto sandstone | Whole: stops and rests. Crumbled: falls. |
+| N8 | Sliding sideways while lying | Goes on until *either* end leaves the ice. If one end is then over a void, it falls. |
+| N9 | A cube slides at the other cube | Stops on the cell before it, and they rejoin. If the other cube is right behind the first ice cell, there is no slide at all. |
+| N10 | A cube slides past the other cube | No rejoin on the way. If it *stops* beside it, they rejoin. |
+| N11 | Rejoin with both halves on ice | No slide (a rejoin isn't a landing). |
+| N12 | A cube leaves sandstone while the other stands on sandstone elsewhere | Only the cell that was left crumbles. An idle cube or a switch never crumbles anything. |
+| N13 | A refused step from sandstone | Nothing crumbles. |
+| N14 | Rolling back onto sandstone you left | Impossible: it's empty, so the piece falls. |
+| N15 | A fall from sandstone | The sandstone is whole again after the rewind. |
+| N16 | Sliding off sandstone | The slide happens first; the sandstone crumbles at the end of the move. |
+| N17 | Leaving sandstone onto a plate, the split tile or into a rejoin | Plates, beams, split and rejoin come first, the crumble last. A joined brick keeps the sandstone it lies on. |
+| N18 | Winning from sandstone | Win, then crumble. |
+| N19 | Split target on sandstone or ice | Rejected when the level is loaded. |
+| N20 | Sandstone that has to be crossed twice | The level can't be solved; the solver says so, and positions lost this way count as dead (stuck nudge, §6.4). |
+
+**Solver size:** every sandstone cell can double the number of positions, so a board paved with it would never finish. The solver is
+linear in positions and gives up at 60,000 (`capped`); positions it never opened are never called dead. The largest chapter 2 level
+has 552 positions.
+
+### 26.3 The 12 levels
+Maps read as in §8, plus `c` sandstone and `i` ice. All 12 were verified on 2026-12-12 with the reference solver **and** the game's own
+solver (§29's checker): same par, same solution, same count. Every level has exactly one shortest solution.
+
+**Teaching arc:** it crumbles behind you → a loop has a right way round → you can't come back for what you skipped → spend it wisely → only one half can
+cross → ice: you slide → what waits at the end → ice and glass → ice and a firm plate → halves on ice → both → everything.
+
+| # | Name | Idea | Par | Shortest solutions | Dead states |
+|---|---|---|---|---|---|
+| C01 | Sandcastle | It crumbles behind you | 9 | 1 | 26 |
+| C02 | Once Around | A loop has a right way round | 12 | 1 | 25 |
+| C03 | No Way Back | No coming back for what you skipped | 15 | 1 | 15 |
+| C04 | Low Tide | Spend it wisely | 16 | 1 | 19 |
+| C05 | After You | Only one half can cross | 15 | 1 | 222 |
+| C06 | Slide | Ice: you slide | 8 | 1 | 0 |
+| C07 | Slippery Edge | What waits at the end of the ice | 15 | 1 | 0 |
+| C08 | Frosted Glass | Ice and glass | 15 | 1 | 0 |
+| C09 | Icy Ledges | Ice and a firm plate | 18 | 1 | 0 |
+| C10 | Long Glide | Halves on ice | 17 | 1 | 20 |
+| C11 | Meltwater | Both tiles | 18 | 1 | 54 |
+| C12 | High Tide | Everything | 20 | 1 | 273 |
+
+The drop at C06 is on purpose: ice is new there.
+
+### C01 — Sandcastle *(teaches: sandstone holds you once; find another way back)*
+```
+S###AAG
+.cc#...
+.o##...
+.###...
+```
+- Beam **A** starts **out**. Soft plate **o** `(1,2)`: opens A.
+- **Solution (par 9):** `R D D D R U U R R`. Lie along x, roll down three rows (the first lands on the sandstone, the second leaves it and presses the plate), stand up at `(3,3)`, tip up, stand at `(3,0)`, and roll over the beam into the bowl.
+- **Decoys:** `R D D U`, back the way you came: the sandstone has gone; `R R R`, skip the plate: no bridge.
+- **Caption:** *"Sandstone crumbles behind you. Find another way back."*
+
+### C02 — Once Around *(develops: the shortcut can only be used once, so use it last)*
+```
+S##cc.
+#.####
+#.##.#
+####.#
+.....G
+```
+- **Solution (par 12):** `D D R R U L U R D R D D`. Go round the loop the long way: down the left side, along the bottom, up the middle. That stands the brick on `(2,0)`, one tile over from where the straight road would put it, with the sandstone still whole. Then cross it and drop down the right side.
+- **Decoy:** `R R D L U R`, over the sandstone first, then back for a better footing: it has gone.
+- **Caption:** *"Sandstone lets you cross only once."*
+
+### C03 — No Way Back *(develops: the sandstone on top is spent on the way in, so the plate has to be reached from below)*
+```
+Scc...
+.cccc.
+.####.
+.x###.
+....A.
+....G.
+```
+- Beam **A** starts **out**. Firm plate **x** `(1,3)`: opens A.
+- **Solution (par 15):** `R D D D R U R D L L R U R D D`. Cross the sandstone down to the floor, stand at `(3,3)`, and shift right on the last sandstone while it is there: that puts the brick on `(4,3)`, from where two rolls left stand it on the plate. Then back up one row and over to the bridge.
+- **Decoys:** `R D D D R U L`, back over the top for the plate: the sandstone has gone; `R D D D R U R D D`, down to the bowl before the plate: no bridge.
+
+### C04 — Low Tide *(develops: the top row is gone after one pass; find the footing on the floor below)*
+```
+Sccc#..
+#.cc###
+##c####
+.#c##..
+...###G
+```
+- **Solution (par 16):** `R R D R D L U R R U L D L D R R`. Out along the top row, down to the floor on the right, then a small circle there (`L U R R U L`) to change footing, and down to the bowl. Every sandstone tile is stepped on once or left alone.
+- **Decoy:** `R R D R U L`, turn back on the top row: it crumbled on the way out.
+
+### C05 — After You *(twist: one half uses up the crossing; the other goes round)*
+```
+S##%...
+.......
+#..####
+##cc#..
+...##..
+...#...
+...G...
+```
+- Split tile `(3,0)`: cubes go to **a** `(0,2)` and **b** `(6,2)`.
+- **Solution (par 15):** `R R D R R R D D T L L D D L D`. `R R` (split) → `D R R R D D` (a crosses the sandstone and goes down the shaft to `(3,5)`) → `T` → `L L D D L` (b comes round over the floor and they rejoin lying along y) → `D` (stand up in the bowl).
+- **Decoy:** `R R D R T L L L D L R`, bring the second half over the sandstone: nothing left to go back on.
+
+### C06 — Slide *(teaches: on ice you slide until another tile catches you)*
+```
+S###...
+####...
+####...
+..#iiiG
+```
+- **Solution (par 8):** `D R U R D D D R`. `D R U R` changes footing on the pad, `D D D` brings the brick down lying half on floor, half on ice (one end on floor holds it), and `R` stands it up on the ice: it slides upright, all the way into the bowl.
+- **Decoy:** `D R R D R R`, slide in lying down: you stop across the bowl, then tip off the end.
+- **Caption:** *"On ice you slide until something else catches you."*
+
+### C07 — Slippery Edge *(develops: the same ice is a trap in one direction and a help in the other)*
+```
+S#####
+..i##.
+..i##.
+..###.
+...##G
+```
+- **Solution (par 15):** `R R D R D L U R U L L D R D R`. Sideways off the ice there is nothing; down the ice there is floor. Circle on the floor until the brick lies along y across the top two rows, roll it left onto the top end of the ice, and stand it up: it slides down the ice to `(2,3)`. Three more rolls reach the bowl.
+- **Decoy:** `R R D L`, onto the ice sideways: nothing waits there to stop you.
+- **Caption:** *"Look at what waits at the end of the ice."*
+
+### C08 — Frosted Glass *(twist: glass wants you lying, the ice wants you upright)*
+```
+S###..
+..##..
+.##gg.
+.##gg.
+.##iiG
+```
+- **Solution (par 15):** `R R D L D R U L D L U R D D R`. Cross the glass lying down only, change footing on the two floor columns (`L D L U`), and come down over the glass with one end on floor, so the last roll stands the brick on the ice and it slides into the bowl.
+- **Decoys:** `R R D D`, stand up on the glass; `R R D L D R D`, onto the ice sideways, below the glass.
+
+### C09 — Icy Ledges *(twist: the plate is easy to press and hard to leave)*
+```
+S.....
+####i.
+#####.
+iixii.
+....A.
+....G.
+```
+- Beam **A** starts **out**. Firm plate **x** `(2,3)`: opens A.
+- **Solution (par 18):** `D R R D U R R D U L L L U R D R D D`. `D R R D` stands on the plate (A slides in). The ledges beside it are ice, so go back up, and use the right-hand ice on purpose: it slides the brick down onto the new beam. From there the way back over the floor has the footing the bowl needs.
+- **Decoy:** `D R R D U L D`, tip down onto the ice by the plate: you slide off standing.
+
+### C10 — Long Glide *(twist: one half glides the whole way, if the other is not in its way)*
+```
+S##%...
+.......
+#iiiii#
+#..i...
+#.##...
+####...
+...G...
+```
+- Split tile `(3,0)`: cubes go to **a** `(0,2)` and **b** `(6,2)`.
+- **Solution (par 17):** `R R D D D R R U T L D D D R R R D`. `R R` (split) → `D D D R R U` (a walks round to the island tile `(2,4)`, clear of the ice) → `T` → `L` (b glides over all five ice tiles to the far shore) → `D D D R R` (b follows, and they rejoin lying along y) → `R D` (one over, and stand up in the bowl).
+- **Decoys:** `R R R D`, slide straight to the other half: you join on the far shore, with nowhere to go; `R R D D D R R R U U`, up the middle over the ice: the half slides off the far side.
+
+### C11 — Meltwater *(finale: the sandstone breaks under the first footing change, the ice edge makes the second)*
+```
+S##....
+####...
+cc###i.
+.cx#ii.
+...#iA.
+.....G.
+```
+- Beam **A** starts **out**. Firm plate **x** `(2,3)`: opens A.
+- **Solution (par 18):** `D R R D U U L D R D R D R U L D R D`. Over the sandstone to the plate (A slides in), back up, and change footing on the top two rows, which are floor (`U L D R`). Then down to `(3,4)`, up over the ice until the floor catches one end, and last across the ice to the right, where beam A catches one end. Stand up in the bowl.
+- **Decoys:** `D R R D U R D L U`, back over the sandstone for a better footing: it has gone; `D R R D R U R`, onto the ice sideways from the plate.
+
+### C12 — High Tide *(finale: both tiles, the split, a plate and a bridge)*
+```
+S###ii%...
+cc........
+cc.#...#.#
+...###c###
+...i..##..
+...i..A...
+...q..G...
+```
+- Beam **A** starts **out**. Soft plate **q** `(3,6)`: opens A. Split tile `(6,0)`: cubes go to **a** `(3,2)` and **b** `(9,2)`.
+- **Solution (par 20):** `D R U R R D D U R R R D D T D L L D L D`. Three acts:
+  1. `D R U` (change footing on the sandstone pad, which is gone after that) → `R R` (stand up on the ice and slide onto the split tile).
+  2. `D D` (a slides down the chute onto plate q: A in) → `U` (and back up) → `R R R D D` (a crosses the one sandstone tile and turns down onto the beam).
+  3. `T` → `D L L D L` (b comes round the other side, since the sandstone is gone, and they rejoin lying along y) → `D` (stand up in the bowl).
+- **Decoys:** `R R R R`, straight onto the ice: you stop lying across the split tile, then tip off; `D R U R R D D U R R R R T D L L`, take the first half right over the sandstone: you join on the wrong side of the gap.
 
 ## 27. Photo mode, web and PWA
 - **Photo mode** (from the pause sheet): the HUD fades. Drag to orbit (yaw ±50°, pitch 20–60°), pinch to zoom, and pick a
@@ -869,3 +1117,51 @@ Settings are stored under `bricked.settings` (versioned and migrated; unknown ke
 - **Delivery:** subagents work in parallel with file ownership and shared contracts (as in the polish pass). The
   orchestrator integrates, typechecks, runs the tests, plays every level in the browser, and CI builds the APK.
 - **Out of scope still:** accounts, cloud saves, leaderboards, ads, iOS.
+
+## 29. The level checker
+Every level, in both chapters, passes every rule below before it ships. The checker is `src/core/quality.ts`; CI runs it through
+`tests/quality.test.ts`, and `npm run check:levels` prints the report (`-- L09` for one level). The daily generator accepts only
+levels that pass, and the editor shows the Q rules as tips.
+
+**Must be correct**
+| Rule | Checks |
+|---|---|
+| M1 Well formed | One start, one goal, every plate linked to a real bridge, split targets on solid tiles |
+| M2 Solvable | A route to the goal exists |
+| M3 Physics holds everywhere | All five moves from **every reachable position**, against a second, separately written set of physics rules: an unsupported end always falls, solid ground never drops you, you land exactly one tip away, only the right plates fire, bridges move only when pressed, glass breaks under a standing brick, halves rejoin when they touch, ice and sandstone act as §26 says, and a fall rewinds exactly |
+| M4 Par is true | The stored solution wins at par; the solver and a second search agree |
+| M5 Wrong turns fail as written | Every decoy falls on its last move |
+| M6 No unreachable tiles | Nothing on the board is out of reach |
+
+**Must be well made**
+| Rule | Checks | Limit |
+|---|---|---|
+| Q1 A sensible length | par | 4–26 |
+| Q2 A clear answer | number of shortest solutions | ≤ 4 |
+| Q3 Every special tile matters | turning it into plain floor must change the puzzle | all |
+| Q4 Not a straight march | longest run of one move; share of turns | ≤ 6; ≥ 20% |
+| Q5 Real choices | moves with another safe way to go | ≥ 30% |
+| Q6 Needs thought, not luck | chance that random safe moves win within 3 × par | ≤ 25% (50% when a tile is new) |
+| Q7 Has an idea | at least one move away from the goal, or a special tile | yes |
+| Q8 Fair | positions from which the level is lost | ≤ 60% |
+| Q9 A tempting mistake | wrong turns written down | ≥ 1 |
+| Q10 Readable on a small phone | tile width on a 360 px screen | ≥ 34 px |
+| Q11 Short, clear words | name; caption | ≤ 24; ≤ 60 characters |
+| Q12 Teaches one thing at a time | new elements, and a caption for them | ≤ 1 |
+
+L1–L3 are the on-ramp: Q4–Q7 don't apply, because simple is the point there.
+
+**Must work as a chapter**
+| Rule | Checks | Limit |
+|---|---|---|
+| C1 Gets harder as it goes | rank correlation of play order and difficulty | ≥ 0.75 |
+| C2 No sudden easy level | drop from the level before, unless it teaches a new tile | ≤ 30% |
+| C3 The last level is the peak | hardest of the chapter | yes |
+| C4 No two levels alike | matching cells, over every turn and mirror image | ≤ 85% |
+| C5 Own name and id | | unique |
+| C6 No sudden spike | rise from the level before, except the last | ≤ 15 |
+
+**Difficulty** = par + 2 × the luck needed, in coin flips (−log₂ of Q6's chance, capped at 20) + 2 × kinds of special tile.
+
+**What it can't tell:** whether a level is *fun*. The rules catch the things that make a puzzle dull, unfair or broken; a person
+still plays each one. If a level fails, change the level, not the limit.

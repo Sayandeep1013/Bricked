@@ -1,0 +1,17 @@
+{
+  "id": "C04",
+  "name": "Low Tide",
+  "map": [
+    "Sccc#..",
+    "#.cc###",
+    "##c####",
+    ".#c##..",
+    "...###G"
+  ],
+  "par": 16,
+  "solution": "RRDRDLURRULDLDRR",
+  "shortest": 1,
+  "decoys": {
+    "turn back on the top row: it crumbled on the way out": "RRDRUL"
+  }
+}

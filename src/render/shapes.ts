@@ -80,6 +80,53 @@ export function prism(pts: readonly (readonly [number, number])[], h: number) {
   return withFace(g);
 }
 
+/** Half the side of a sandstone block's top course (its lower courses step out to a full tile). */
+export const SAND_TOP = 0.43;
+
+/** A weathered block: three square courses, each a little wider than the one above and a touch off centre. */
+export function steppedSlab(r: () => number) {
+  const ys = [0, -0.1, -0.21, -TILE_H];
+  const half = [SAND_TOP, 0.455, TILE / 2];
+  return mergeShapes(half.map((s, i) => {
+    const h = ys[i] - ys[i + 1];
+    const g = new THREE.BoxGeometry(2 * s, h, 2 * s);
+    // Only the middle course shifts: the top must sit square under the brick, the base on the grid.
+    const off = i === 1 ? 0.014 : 0;
+    g.translate((r() - 0.5) * off, ys[i] - h / 2, (r() - 0.5) * off);
+    return withFace(g, 0, TILE_H);
+  }));
+}
+
+/**
+ * A crack drawn as a thin ribbon along a polyline (points as [x, z]), tapering to both ends. The
+ * tone shader reads it from aFace: x runs -1..1 across it, y holds `mark` (see 'sand').
+ */
+export function crackRibbon(pts: readonly (readonly [number, number])[], halfWidth: number, y: number, mark: number) {
+  const n = pts.length;
+  const side = pts.map((_, i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+    const w = halfWidth * (0.45 + 0.55 * Math.sin((Math.PI * i) / (n - 1)));
+    return [(-dz / l) * w, (dx / l) * w];
+  });
+  const pos: number[] = [], nor: number[] = [], face: number[] = [];
+  const put = (i: number, s: 1 | -1) => {
+    pos.push(pts[i][0] + s * side[i][0], y, pts[i][1] + s * side[i][1]);
+    nor.push(0, 1, 0);
+    face.push(s, mark);
+  };
+  for (let i = 0; i < n - 1; i++) {
+    // Counter-clockwise seen from above.
+    put(i, -1); put(i, 1); put(i + 1, 1);
+    put(i, -1); put(i + 1, 1); put(i + 1, -1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('aFace', new THREE.Float32BufferAttribute(face, 2));
+  return g;
+}
+
 function squareShape(outer: number, inner: number) {
   const o = outer / 2, i = inner / 2;
   const s = new THREE.Shape([

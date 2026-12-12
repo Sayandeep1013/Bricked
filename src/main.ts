@@ -1,27 +1,58 @@
+// The app: owns the saved data and the one live Game, and connects the screens to it. Screens never
+// talk to each other or to the Game directly (GAME_PLAN §18).
 import '@fontsource/outfit/300.css';
 import '@fontsource/outfit/400.css';
 import '@fontsource/outfit/600.css';
 import './ui/style.css';
-import { LEVELS } from '../levels';
-import { Game } from './app/game';
-import {
-  type Settings, loadProgress, loadSettings, saveProgress, saveSettings, setHaptics, setupNative,
-} from './app/platform';
-import { activeTweens, setReducedMotion, updateTweens } from './anim/motion';
-import { sound } from './audio/sound';
-import { addInto, emptyCounters } from './core/counters';
-import { parseLevel } from './core/level';
-import { Stage } from './render/scene';
 import * as THREE from 'three';
-import { Ui } from './ui/hud';
+import { CHAPTERS, LEVELS } from '../levels';
+import { activeTweens, setReducedMotion, updateTweens } from './anim/motion';
+import { Game, type GameSnapshot } from './app/game';
+import { haptic, isNative, setHaptics, setupNative, shareTextNative } from './app/platform';
+import { registerPwa } from './app/pwa';
+import {
+  type CustomLevel, type ProgressV2, type SettingsV2, exportCode, importCode, loadAll, resetAll, saveProgress, saveSettings,
+} from './app/store';
+import { sound } from './audio/sound';
+import { ACHIEVEMENTS, type AttemptEnd, checkAchievements } from './core/achievements';
+import { decodeLevel, encodeLevel } from './core/codec';
+import { type Counters, addInto, emptyCounters } from './core/counters';
+import { applyDailyResult, currentStreak, dailyDate, dailyLevel, dailyRef, playableDailies, shareLine } from './core/daily';
+import { type LevelDef, parseLevel } from './core/level';
+import { type AttemptFacts, medalCount, medalsFor, mergeRecord } from './core/medals';
+import { clearSession, loadSession, saveSession } from './core/session';
+import { solve } from './core/solver';
+import { PALETTES, type ThemeName } from './render/palette';
+import { Stage } from './render/scene';
+import { SKINS } from './render/skins';
+import { AchievementsPage } from './ui/achievements';
+import { Coach, CoachDirector } from './ui/coach';
+import { Editor } from './ui/editor';
 import { Guide, type Topic, topicsFor } from './ui/guide';
 import { TOPICS } from './ui/guideTopics';
-import { Coach, CoachDirector } from './ui/coach';
+import { type Medal, Overlay, Ui } from './ui/hud';
+import { type ChapterInfo, ChapterMap } from './ui/map';
+import { Menu } from './ui/menu';
+import { MyLevels } from './ui/myLevels';
+import { Pad } from './ui/pad';
+import { PauseSheet } from './ui/pause';
+import { PhotoMode } from './ui/photo';
+import { Scrubber } from './ui/scrubber';
+import { SettingsPage } from './ui/settings';
+import { StatsPage } from './ui/stats';
+import { Toasts } from './ui/toast';
+import { Wardrobe } from './ui/wardrobe';
 
-LEVELS.forEach(parseLevel); // fail fast on a broken level
+CHAPTERS.forEach((c) => c.levels.forEach(parseLevel)); // fail fast on a broken level
 
 /** While we check levels in the game, every level is open in dev builds (and with ?all). */
 const ALL_OPEN = import.meta.env.DEV || location.search.includes('all');
+const HOOKS = import.meta.env.DEV || location.search.includes('test');
+/** Chapter 1 levels to solve before the next chapter opens. */
+const CHAPTER_GATE = 10;
+/** Toasts wait for the result card, so they never land on the win itself. */
+const AWARD_DELAY_MS = 2600;
+const NO_MEDALS: Record<Medal, boolean> = { solved: false, par: false, flawless: false };
 
 /** New-tile cards are shown once per topic (and are always in the guide). */
 const SEEN_KEY = 'bricked.topics';
@@ -29,144 +60,578 @@ const seenTopics = (): Set<string> => { try { return new Set(JSON.parse(localSto
 const markSeen = (t: Topic[]) => { const s = seenTopics(); t.forEach((x) => s.add(x)); try { localStorage.setItem(SEEN_KEY, JSON.stringify([...s])); } catch { /* private mode */ } };
 const newTileLabel = (id: string) => { const t = topicsFor(id); return t.length ? TOPICS[t[t.length - 1]].title : undefined; };
 
+/** Something to play. `ref` names it in saves: 'L07', 'daily:2026-12-12', 'custom:<id>'. */
+interface Target {
+  ref: string;
+  def: LevelDef;
+  /** 'test' = trying a level from the editor: nothing about it is saved. */
+  kind: 'chapter' | 'daily' | 'custom' | 'test';
+  /** 0-based, for chapter levels. */
+  chapter: number;
+  index: number;
+  /** What the HUD calls it: a 0-based number, or a word. */
+  label: number | string;
+  theme: ThemeName;
+}
+
+const chapterTarget = (chapter: number, index: number): Target => {
+  const c = CHAPTERS[chapter], def = c.levels[index];
+  return { ref: def.id, def, kind: 'chapter', chapter, index, label: index, theme: c.theme };
+};
+const niceDay = (ref: string) =>
+  new Date(`${dailyDate(ref)}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const dailyTarget = (ref: string): Target =>
+  ({ ref, def: { ...dailyLevel(ref), name: niceDay(ref) }, kind: 'daily', chapter: -1, index: 0, label: 'Daily', theme: 'mint' });
+/** A shared or home-made level with its real par filled in, or null if it can't be played. */
+function customTarget(l: Pick<CustomLevel, 'id' | 'name' | 'code'>): Target | null {
+  const raw = decodeLevel(l.code);
+  if (!raw) return null;
+  const s = solve(parseLevel(raw));
+  if (!s.solvable) return null;
+  const def = { ...raw, name: l.name || raw.name, par: s.par, solution: s.moves, shortest: s.shortest };
+  return { ref: `custom:${l.id}`, def, kind: 'custom', chapter: -1, index: 0, label: 'My level', theme: 'mustard' };
+}
+const dailyMedals = (r: { moves: number; par: number; flawless: boolean }) => ({ solved: true, par: r.moves <= r.par, flawless: r.flawless });
+
 async function main() {
-  const [settings, progress] = await Promise.all([loadSettings(), loadProgress()]);
-  progress.stats ??= {};
-  progress.totals = { ...emptyCounters(), ...progress.totals };
+  const saved = await loadAll();
+  let settings: SettingsV2 = saved.settings;
+  let progress: ProgressV2 = saved.progress;
   const stage = new Stage(document.getElementById('stage') as HTMLCanvasElement);
+  const root = document.getElementById('ui')!;
   let game: Game;
+  let now: Target;
+  /** A daily counts for the day it was opened, even if midnight passes. */
+  let openedOn = dailyRef();
 
-  const applySettings = (s: Settings) => {
-    sound.setMuted(!s.sound);
-    sound.setMusic(s.music);
-    setHaptics(s.haptics);
-    setReducedMotion(s.reduceMotion);
-  };
-  applySettings(settings);
+  // ---------------------------------------------------------------- progress
 
-  // Levels unlock in order, and the next two are always open (GAME_PLAN §7).
-  const firstUnsolved = () => { const i = LEVELS.findIndex((l) => !(l.id in progress.solved)); return i < 0 ? LEVELS.length : i; };
+  const isSolved = (id: string) => progress.levels[id]?.medals.solved ?? false;
+  const solvedIn = (c: number) => CHAPTERS[c].levels.filter((l) => isSolved(l.id)).length;
+  const chapterOpen = (c: number) => c === 0 || ALL_OPEN || solvedIn(0) >= CHAPTER_GATE || solvedIn(c) > 0;
   // Open: every solved level, plus the first two unsolved ones (so one stuck level never walls you in).
-  const unlocked = (i: number) => {
-    if (ALL_OPEN || LEVELS[i].id in progress.solved) return true;
-    return LEVELS.slice(0, i).filter((l) => !(l.id in progress.solved)).length < 2;
+  const unlocked = (c: number, i: number) => {
+    const ls = CHAPTERS[c].levels;
+    return chapterOpen(c) && (ALL_OPEN || isSolved(ls[i].id) || ls.slice(0, i).filter((l) => !isSolved(l.id)).length < 2);
   };
-  const allSolved = () => LEVELS.every((l) => l.id in progress.solved);
-  let current = Math.min(firstUnsolved(), LEVELS.length - 1);
-  const tiles = () => LEVELS.map((l, i) => ({
-    id: l.id, name: l.name, par: l.par, best: progress.solved[l.id] ?? null, unlocked: unlocked(i), newTile: newTileLabel(l.id),
-  }));
-  const refreshTotals = () => ui.setTotals(
-    progress.totals, Object.keys(progress.solved).length,
-    LEVELS.filter((l) => (progress.solved[l.id] ?? Infinity) <= l.par).length, LEVELS.length,
-  );
-  const toLevels = () => { director.stop(); game.enabled = false; ui.renderLevels(tiles(), current); refreshTotals(); ui.show('levels'); };
-
-  // The guide pauses the game while it is open; the frame loop resumes it.
-  let pausedByGuide = false;
-  const openGuide = () => {
-    if (guide.isOpen) return;
-    pausedByGuide = game.enabled;
-    game.enabled = false;
-    guide.open();
+  /** The first unsolved level of the first open, unfinished chapter; the very last level once all are done. */
+  const frontier = (): Target => {
+    for (let c = 0; c < CHAPTERS.length; c++) {
+      const i = CHAPTERS[c].levels.findIndex((l) => !isSolved(l.id));
+      if (i >= 0 && chapterOpen(c)) return chapterTarget(c, i);
+    }
+    const c = CHAPTERS.length - 1;
+    return chapterTarget(c, CHAPTERS[c].levels.length - 1);
+  };
+  const findTarget = (ref: string): Target | null => {
+    if (ref.startsWith('daily:')) return playableDailies().includes(ref) ? dailyTarget(ref) : null;
+    if (ref.startsWith('custom:')) {
+      const l = progress.custom.find((x) => `custom:${x.id}` === ref);
+      return l ? customTarget(l) : null;
+    }
+    for (let c = 0; c < CHAPTERS.length; c++) {
+      const i = CHAPTERS[c].levels.findIndex((l) => l.id === ref);
+      if (i >= 0) return chapterTarget(c, i);
+    }
+    return null;
   };
 
-  /** Load a level and hand it to the player: intro title, then any new-tile cards, then play. */
+  const save = () => { void saveProgress(progress); };
+  const openSkins = () => new Set<string>(SKINS.filter((s) => s.unlock(progress)).map((s) => s.id));
+  /** Achievements the player has already looked at (the menu badges the rest). */
+  let seenAchievements = Object.keys(progress.achievements).length;
+
+  /** Unlock whatever was just earned, and say so. `skinsBefore` = openSkins() before the progress changed. */
+  function award(end: AttemptEnd | null, skinsBefore: Set<string>, delay = 0) {
+    const earned = checkAchievements(progress, end);
+    for (const id of earned) progress.achievements[id] = new Date().toISOString();
+    const skins = SKINS.filter((s) => !skinsBefore.has(s.id) && s.unlock(progress));
+    if (!earned.length && !skins.length) return;
+    setTimeout(() => {
+      sound.achievement();
+      for (const id of earned) {
+        const a = ACHIEVEMENTS.find((x) => x.id === id);
+        if (a) toasts.push({ title: a.title, text: a.blurb });
+      }
+      for (const s of skins) toasts.push({ title: `New skin: ${s.name}`, text: 'Try it on in the Wardrobe' });
+    }, delay);
+  }
+
+  /** The saved attempt is being given up for good: its falls, undos and minutes still count. */
+  function abandonSession() {
+    const s = loadSession();
+    clearSession();
+    if (!s) return;
+    const t = findTarget(s.ref);
+    const c = s.counters;
+    const skins = openSkins();
+    addInto(progress.totals, c);
+    if (t?.kind === 'chapter') addInto((progress.stats[s.ref] ??= emptyCounters()), c);
+    award({
+      kind: 'leave', ref: s.ref, counters: c, time: s.time, hour: new Date().getHours(),
+      facts: { moves: s.moves.length, par: t?.def.par ?? 0, undos: c.undos, hints: c.hints, restarts: c.restarts, rewinds: 0, watched: s.usedHelp && !c.hints },
+      firstMoveFell: c.falls > 0 && c.rolls + c.steps + c.switches === 0,
+    }, skins);
+    save();
+  }
+
+  // ---------------------------------------------------------------- settings
+
+  const themeFor = (auto: ThemeName): ThemeName => (settings.theme === 'auto' ? auto : settings.theme);
+  function applyTheme(t: ThemeName) {
+    document.documentElement.dataset.theme = t;
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', PALETTES[t].bgTop);
+  }
+
+  /** What the level last said about offering a hint; the Hints setting decides what to do with it. */
+  let hintReady = false;
+  const syncHint = () => {
+    if (ui.resultUp) return;
+    ui.setHint(settings.hints === 'always' || (settings.hints === 'stuck' && hintReady));
+  };
+
+  function applySettings() {
+    const s = settings;
+    sound.setVolumes(s.master, s.music, s.effects);
+    sound.setTimbre(SKINS.find((k) => k.id === s.skin)?.sound ?? 'clay');
+    setHaptics(s.haptics);
+    setReducedMotion(s.reduceMotion === 'system' ? null : s.reduceMotion === 'on');
+    const d = document.documentElement.dataset;
+    d.text = s.largerText ? 'large' : '';
+    d.contrast = s.highContrast ? 'high' : '';
+    ui.syncMotion();
+    ui.setPrefs({ showMoves: s.showMoves, showPar: s.showPar, leftHanded: s.leftHanded });
+    pad.show(s.input === 'pad', s.leftHanded);
+    stage.resize(); // the board makes room for the pad
+  }
+  const liveOptions = () => ({
+    trail: settings.trail, faces: !settings.highContrast, ghost: settings.ghost, sensitivity: settings.sensitivity,
+    input: settings.input, skin: settings.skin, classic: settings.classic,
+  });
+
+  let settingsTimer = 0;
+  function changeSettings(next: SettingsV2) {
+    const before = settings;
+    settings = next;
+    applySettings();
+    syncHint();
+    if (next.haptics !== before.haptics) haptic('light');
+    const t = themeFor(now.theme);
+    if (t !== document.documentElement.dataset.theme) {
+      // The board's colours are baked in, so a new theme rebuilds it around the same position.
+      load(now, game.snapshot() ?? undefined);
+    } else game.setOptions(liveOptions());
+    // Sliders fire on every step: write once they settle.
+    clearTimeout(settingsTimer);
+    settingsTimer = window.setTimeout(() => { void saveSettings(settings); }, 300);
+  }
+
+  // ---------------------------------------------------------------- the live level
+
+  const keepSession = (s: GameSnapshot) => saveSession({ ref: now.ref, ...s, savedAt: new Date().toISOString() });
+
+  function load(t: Target, resume?: GameSnapshot) {
+    const wasPlaying = game?.enabled ?? false;
+    game?.dispose();
+    now = t;
+    applyTheme(themeFor(t.theme));
+    ui.setLevel(t.label, t.def.name, t.def.par);
+    sound.startMelody(t.ref);
+    let lastNote = resume?.moves.length ?? 0;
+    hintReady = false;
+    game = new Game(stage, t.def, {
+      onWin: (c, moves) => finish(t, c, moves),
+      onMoves: (m) => ui.setMoves(m),
+      onHintAvailable: (on) => { hintReady = on; syncHint(); },
+      onStuck: (on) => ui.setStuck(on),
+      onTip: (text) => ui.tip(text),
+      onEvent: (e) => { director.event(e); if (e.t === 'fall') director.fell(); },
+      onCommit: (s) => { if (t.kind !== 'test') keepSession(s); },
+      onSplit: (a) => ui.setSplit(a),
+      onHintTier: (tier) => ui.setHintTier(tier),
+      onPet: () => { const skins = openSkins(); progress.petted++; award(null, skins); save(); },
+      onMelody: (n, atEnd) => {
+        if (settings.musicalMoves) sound.note(n, { down: n < lastNote, resolve: atEnd });
+        lastNote = n;
+      },
+    }, { ...liveOptions(), firstLevel: t.ref === LEVELS[0].id, theme: themeFor(t.theme), resume });
+    game.enabled = wasPlaying && !!resume;
+    if (HOOKS) Object.assign(window, { __bricked: game.debug(), __game: game });
+  }
+
+  /** The level is solved: medals, records, streak and achievements, then the result card. */
+  function finish(t: Target, c: Counters, moves: number) {
+    game.enabled = false; // the card is up: keys and swipes must not reach the finished level
+    const par = t.def.par;
+    const facts: AttemptFacts = { ...game.attempt(), moves };
+    const got = medalsFor(facts);
+    if (t.kind === 'test') {
+      ui.showResult(moves, par, c, false, null, { medals: got, newMedals: [], nextLabel: 'Back to the editor' });
+      return;
+    }
+    const skins = openSkins();
+    let had = NO_MEDALS, medals = got, prevBest: number | null = null, chapterDone = false;
+    let extra: { share?: string; streak?: number; nextLabel?: string; lastInChapter?: boolean } = {};
+    if (t.kind === 'chapter') {
+      const all = CHAPTERS[t.chapter].levels.length;
+      const doneBefore = solvedIn(t.chapter) === all;
+      const before = progress.levels[t.ref];
+      had = before?.medals ?? NO_MEDALS;
+      prevBest = before?.best ?? null;
+      const rec = mergeRecord(before, facts, c.time);
+      progress.levels[t.ref] = rec;
+      medals = rec.medals;
+      addInto((progress.stats[t.ref] ??= emptyCounters()), c);
+      chapterDone = !doneBefore && solvedIn(t.chapter) === all;
+      extra = { lastInChapter: t.index === all - 1 && t.chapter + 1 < CHAPTERS.length && chapterOpen(t.chapter + 1) };
+    } else if (t.kind === 'daily') {
+      const day = dailyDate(t.ref), old = progress.daily.results[day];
+      const result = { moves, par, flawless: got.flawless, time: c.time };
+      if (old) { had = dailyMedals(old); prevBest = old.moves; }
+      progress.daily = applyDailyResult(progress.daily, t.ref, result, openedOn);
+      const streak = currentStreak(progress.daily);
+      medals = dailyMedals(progress.daily.results[day] ?? result);
+      extra = { share: shareLine(t.ref, result, streak), streak, nextLabel: 'Menu' };
+    } else {
+      const l = progress.custom.find((x) => `custom:${x.id}` === t.ref);
+      if (l) { prevBest = l.best ?? null; l.best = Math.min(l.best ?? Infinity, moves); }
+      extra = { nextLabel: 'My levels' };
+    }
+    addInto(progress.totals, c);
+    award({
+      kind: 'win', ref: t.ref, facts, counters: c, time: c.time, firstMoveFell: game.firstMoveFell, hour: new Date().getHours(),
+    }, skins, AWARD_DELAY_MS);
+    save();
+    clearSession();
+    const newMedals = (['solved', 'par', 'flawless'] as Medal[]).filter((m) => medals[m] && !had[m]);
+    ui.showResult(moves, par, c, chapterDone, prevBest, { medals, newMedals, ...extra });
+  }
+
+  /** Load a level and hand it to the player: any new-tile cards, the intro title, then play. */
   let switching = false;
-  async function startLevel(i: number, leaveFirst: boolean) {
+  async function start(t: Target, opts: { leaveFirst?: boolean; resume?: GameSnapshot } = {}) {
     if (switching) return;
     switching = true;
     director.stop();
     // A cancelled tween never resolves its promise: never let that wedge level switching.
-    if (leaveFirst) await Promise.race([game.leave(), new Promise((r) => setTimeout(r, 900))]);
+    if (opts.leaveFirst) await Promise.race([game.leave(), new Promise((r) => setTimeout(r, 900))]);
     switching = false;
-    if (leaveFirst && ui.screen !== 'hud') return; // Back was pressed while the old level left
-    // Picking the level you just backed out of resumes it rather than throwing the attempt away.
-    const resume = !leaveFirst && i === current && game && !game.debug().won() && game.debug().moves() > 0;
-    if (!resume) load(i);
+    if (opts.leaveFirst && ui.screen !== 'hud') return; // Back was pressed while the old level left
+    if (!opts.resume && t.kind !== 'test') abandonSession();
+    if (t.kind === 'daily') openedOn = dailyRef();
+    hideScreens();
+    load(t, opts.resume);
+    ui.hideResult();
     ui.show('hud');
-    if (resume) { game.enabled = true; director.start(LEVELS[i].id); return; }
-    const level = LEVELS[i];
-    const fresh = topicsFor(level.id).filter((t) => !seenTopics().has(t));
+    if (opts.resume) { game.enabled = true; director.start(t.ref); return; }
     const g = game;
     const play = () => {
       game.enabled = true;
-      ui.levelIntro(i, level.name, newTileLabel(level.id));
+      ui.levelIntro(t.label, t.def.name, t.kind === 'chapter' ? newTileLabel(t.ref) : undefined);
       // The title card first, then the caption and the coach, so they never all land in one frame.
       setTimeout(() => {
         if (game !== g || ui.screen !== 'hud') return;
-        ui.tip(level.caption ?? null);
-        director.start(level.id);
+        ui.tip(t.def.caption ?? null);
+        director.start(t.ref);
       }, 1300);
     };
-    if (fresh.length) {
-      guide.introduce(fresh, () => { markSeen(fresh); if (ui.screen === 'hud') play(); });
-    } else play();
+    const fresh = t.kind === 'chapter' ? topicsFor(t.ref).filter((x) => !seenTopics().has(x)) : [];
+    if (fresh.length) guide.introduce(fresh, () => { markSeen(fresh); if (ui.screen === 'hud' && game === g) play(); });
+    else play();
   }
 
-  const ui = new Ui(document.getElementById('ui')!, settings, {
-    onBegin: () => { sound.unlock(); sound.startPad(); toLevels(); },
-    onPick: (i) => { void startLevel(i, false); },
-    onBack: toLevels,
+  /** Play this, picking up the saved attempt if there is one for it. */
+  function open(t: Target) {
+    const s = loadSession();
+    void start(t, s?.ref === t.ref && s.moves ? { resume: s } : {});
+  }
+
+  // ---------------------------------------------------------------- screens
+
+  function hideScreens() {
+    director.stop();
+    game.enabled = false;
+    menu.hide();
+    map.hide();
+    myLevels.hide();
+    if (editor.visible) editor.hide();
+  }
+  /** Leave the level view for a menu screen. */
+  function leaveHud() {
+    hideScreens();
+    ui.hideResult();
+    ui.tip(null);
+    ui.show('none');
+  }
+  /** Back to playing, if the level is what's on screen and nothing covers it. */
+  function resumePlay() {
+    if (ui.screen === 'hud' && !ui.resultUp && !guide.isOpen && !photo.active) game.enabled = true;
+  }
+
+  function refreshMenu() {
+    const s = loadSession();
+    const t = s?.moves ? findTarget(s.ref) : null;
+    const name = t && (t.kind === 'chapter' ? `${CHAPTERS[t.chapter].levels[0].id[0]}${t.index + 1} ${t.def.name}` : t.kind === 'daily' ? `Daily, ${t.def.name}` : t.def.name);
+    menu.show({
+      continue: name ? { label: name } : null,
+      dailySolved: dailyDate(dailyRef()) in progress.daily.results,
+      streak: currentStreak(progress.daily),
+      medals: medalCount(progress),
+      totalMedals: CHAPTERS.reduce((n, c) => n + c.levels.length * 3, 0),
+      newAchievements: Math.max(0, Object.keys(progress.achievements).length - seenAchievements),
+    });
+  }
+  function toMenu() { leaveHud(); refreshMenu(); }
+
+  function toMap() {
+    leaveHud();
+    const at = now.kind === 'chapter' ? now : frontier();
+    const chapters: ChapterInfo[] = CHAPTERS.map((c, k) => ({
+      name: c.name,
+      theme: themeFor(c.theme),
+      locked: chapterOpen(k) ? undefined : `Solve ${CHAPTER_GATE - solvedIn(0)} more in ${CHAPTERS[0].name} to open ${c.name}`,
+      stones: c.levels.map((l, i) => ({
+        id: l.id, index: i, name: l.name, medals: progress.levels[l.id]?.medals ?? null,
+        unlocked: unlocked(k, i), current: k === at.chapter && i === at.index, newTile: newTileLabel(l.id),
+      })),
+    }));
+    map.show(chapters, { chapter: at.chapter, index: at.index });
+  }
+  function toMyLevels() { leaveHud(); myLevels.show(progress.custom); }
+  function toEditor(def?: LevelDef, id?: string) { leaveHud(); editor.open(def, id); }
+
+  /** Back to wherever this level was opened from. */
+  function leaveLevel() {
+    if (now.kind === 'chapter') toMap();
+    else if (now.kind === 'custom') toMyLevels();
+    else if (now.kind === 'test') { leaveHud(); editor.resume(); } // its undo history and view are still there
+    else toMenu();
+  }
+
+  function nextLevel() {
+    if (now.kind !== 'chapter') { leaveLevel(); return; }
+    const { chapter, index } = now;
+    const after = CHAPTERS[chapter].levels.map((_, k) => k).filter((k) => k > index && unlocked(chapter, k));
+    // The next level you can actually play: the next unsolved open one, else the next open one.
+    const next = after.find((k) => !isSolved(CHAPTERS[chapter].levels[k].id)) ?? after[0];
+    if (next !== undefined) void start(chapterTarget(chapter, next), { leaveFirst: true });
+    else if (chapter + 1 < CHAPTERS.length && chapterOpen(chapter + 1)) void start(chapterTarget(chapter + 1, 0), { leaveFirst: true });
+    else toMap();
+  }
+
+  function pauseLevel(ask = false) {
+    if (ui.resultUp) { leaveLevel(); return; }
+    game.enabled = false;
+    pause.show(now.def.name, { confirmLeave: ask || settings.confirmLeave, ask });
+  }
+  const openSettings = () => { game.enabled = false; settingsPage.show(settings, { version: __APP_VERSION__ }); };
+  const openGuide = () => { if (guide.isOpen) return; game.enabled = false; guide.open(); };
+
+  // ---------------------------------------------------------------- home-made levels
+
+  function saveCustom(name: string, code: string, par: number, id?: string): CustomLevel {
+    const skins = openSkins();
+    let l = progress.custom.find((x) => x.id === id);
+    if (l) {
+      if (l.code !== code) {
+        delete l.best; // a changed level is a new puzzle
+        if (loadSession()?.ref === `custom:${l.id}`) clearSession();
+      }
+      Object.assign(l, { name, code, par });
+    } else {
+      l = { id: id ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, code, par, createdAt: new Date().toISOString() };
+      progress.custom.unshift(l);
+    }
+    award(null, skins);
+    save();
+    return l;
+  }
+
+  /** Keep a shared level in My levels (once) and play it. False if the code is no good. */
+  function playCode(code: string): boolean {
+    const def = decodeLevel(code);
+    if (!def) return false;
+    const clean = encodeLevel(def);
+    const old = progress.custom.find((x) => x.code === clean);
+    const t = customTarget(old ?? { id: '', name: def.name, code: clean });
+    if (!t) return false;
+    const l = old ?? saveCustom(t.def.name, clean, t.def.par);
+    open({ ...t, ref: `custom:${l.id}` });
+    return true;
+  }
+
+  /** A shared link (…/#play=BRK1-…) opens straight into its level. */
+  function playLink(): boolean {
+    const code = /^#play=(.+)$/.exec(location.hash)?.[1];
+    if (!code) return false;
+    history.replaceState(null, '', location.pathname + location.search);
+    if (playCode(decodeURIComponent(code))) return true;
+    toasts.push({ title: 'That level link doesn’t work', text: 'Part of it may be missing' });
+    return false;
+  }
+
+  async function share(text: string) {
+    if (isNative && await shareTextNative(text) !== 'failed') return;
+    try {
+      if (navigator.share) { await navigator.share({ text }); return; }
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return; // closed on purpose
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      toasts.push({ title: 'Copied', text: 'Paste it anywhere' });
+    } catch { toasts.push({ title: 'Couldn’t copy', text }); }
+  }
+
+  // ---------------------------------------------------------------- build the screens
+
+  const ui = new Ui(root, {
+    onBegin: () => { sound.unlock(); sound.startPad(); if (!playLink()) toMenu(); },
+    onBack: () => { if (settings.confirmLeave && !ui.resultUp && game.timeline() > 0) pauseLevel(true); else leaveLevel(); },
+    onPause: () => pauseLevel(),
     onUndo: () => game.undo(),
-    onRestart: () => { game.restart(); game.enabled = true; director.start(LEVELS[current].id); },
-    onHint: () => game.hint(),
-    onNext: () => {
-      // The next level you can actually play: the next unsolved open one, else the next open one.
-      const after = LEVELS.map((_, k) => k).filter((k) => k > current && unlocked(k));
-      const next = after.find((k) => !(LEVELS[k].id in progress.solved)) ?? after[0];
-      if (next !== undefined) void startLevel(next, true); else toLevels();
+    onScrubStart: () => {
+      const n = game.timeline();
+      if (!n || game.debug().busy()) return;
+      game.scrubTo(n); // locks input
+      scrubber.open(n, n);
     },
-    onReplay: () => { void startLevel(current, true); },
+    onSwitch: () => game.move('T'),
+    onRestart: () => { game.restart(); game.enabled = true; director.start(now.ref); },
+    onHint: () => { game.hintTier(); },
+    onNext: nextLevel,
+    onReplay: () => { void start(now, { leaveFirst: true }); },
+    onWatch: () => {
+      const g = game;
+      void g.watchSolution().then(() => { if (game === g && ui.screen === 'hud') ui.reshowResult(); });
+    },
+    onShare: (text) => { void share(text); },
     onGuide: openGuide,
-    onSettings: (s) => { Object.assign(settings, s); applySettings(s); void saveSettings(s); },
   });
+  const menu = new Menu(root, {
+    onContinue: () => { const s = loadSession(); open((s && findTarget(s.ref)) ?? frontier()); },
+    onPlay: () => open(frontier()),
+    onChapters: toMap,
+    onDaily: () => {
+      // Today's puzzle; once that is done, the newest one from the past week still unsolved.
+      const days = playableDailies();
+      open(dailyTarget(days.find((r) => !(dailyDate(r) in progress.daily.results)) ?? days[0]));
+    },
+    onCreate: toMyLevels,
+    onSettings: openSettings,
+    onStats: () => stats.show(progress, CHAPTERS.map((c) => ({ name: c.name, levels: c.levels }))),
+    onAchievements: () => { seenAchievements = Object.keys(progress.achievements).length; achievements.show(progress); },
+    onWardrobe: () => wardrobe.show(progress, settings.skin),
+    onGuide: openGuide,
+  });
+  const map = new ChapterMap(root, { onPick: (c, i) => open(chapterTarget(c, i)), onBack: toMenu });
+  const myLevels = new MyLevels(root, {
+    onNew: () => toEditor(),
+    onEdit: (l) => { const def = decodeLevel(l.code); if (def) toEditor({ ...def, name: l.name }, l.id); },
+    onPlay: (l) => { const t = customTarget(l); if (t) open(t); else toasts.push({ title: 'This level can’t be played', text: 'Open it in the editor to fix it' }); },
+    onDelete: (id) => {
+      progress.custom = progress.custom.filter((l) => l.id !== id);
+      if (loadSession()?.ref === `custom:${id}`) clearSession();
+      save();
+      myLevels.show(progress.custom);
+    },
+    onCode: playCode,
+    onClose: toMenu,
+  });
+  const editor = new Editor(root, {
+    onSave: ({ id, name, def, par }) => { saveCustom(name, encodeLevel({ ...def, name }), par, id); },
+    onPlayTest: (def) => { // the editor has hidden itself; an unsolvable level may be tried too
+      const s = solve(parseLevel(def));
+      void start({
+        ref: 'test', kind: 'test', chapter: -1, index: 0, label: 'Test', theme: 'mustard',
+        def: { ...def, par: Math.max(0, s.par), solution: s.moves, shortest: s.shortest },
+      });
+    },
+    onClose: toMyLevels,
+  });
+
+  const pad = new Pad(root, { onPress: (d) => { haptic('tick'); game.press(d); } });
+  stage.bottomInset = () => pad.covers();
+  const scrubber = new Scrubber(root, {
+    onScrub: (i) => game.scrubTo(i), onCommit: () => game.commitScrub(), onCancel: () => game.cancelScrub(),
+  });
+  const pause = new PauseSheet(root, {
+    onResume: resumePlay,
+    onRestart: () => { game.restart(); resumePlay(); director.start(now.ref); },
+    onHint: () => { resumePlay(); game.hintTier(); },
+    onGuide: openGuide,
+    onPhoto: () => { game.enabled = false; director.stop(); photo.open(); },
+    onSettings: openSettings,
+    onLeave: leaveLevel,
+  });
+  const settingsPage = new SettingsPage(root, {
+    onChange: changeSettings,
+    onExport: () => exportCode(progress, settings),
+    onImport: (code) => { const r = importCode(code); if (r) replaceAll(r); return !!r; },
+    onReset: () => { clearSession(); void resetAll().then(replaceAll); },
+    onClose: () => { settingsPage.hide(); resumePlay(); },
+  });
+  const stats = new StatsPage(root, { onClose: () => stats.hide() });
+  const achievements = new AchievementsPage(root, { onClose: () => { achievements.hide(); if (menu.visible) refreshMenu(); } });
+  const wardrobe = new Wardrobe(root, {
+    onPick: (skin) => changeSettings({ ...settings, skin }),
+    onClose: () => wardrobe.hide(),
+  });
+  const photo = new PhotoMode(root, () => stage, {
+    level: () => now.ref.replace(':', '-'),
+    onShutter: () => sound.shutter(),
+    onSaved: () => { const skins = openSkins(); progress.photos++; award(null, skins); save(); },
+    onClose: resumePlay,
+  });
+  const toasts = new Toasts(root);
   const guide = new Guide(document.body);
-  const coach = new Coach(document.getElementById('ui')!);
+  const coach = new Coach(root);
   const director = new CoachDirector(coach, () => ({
     screenOfBody: () => game.screenOfBody(),
     screenDir: (d) => game.screenDir(d),
     screenOfCell: (c, h = 0.45) => { const p = stage.screenPoint(new THREE.Vector3(c[0], h, c[1])); return { x: p.x, y: p.y }; },
   }));
 
-  function load(i: number) {
-    game?.dispose();
-    current = i;
-    const level = LEVELS[i];
-    ui.setLevel(i, level.name, level.par);
-    game = new Game(stage, level, {
-      onWin: (c, moves) => {
-        const best = progress.solved[level.id];
-        progress.solved[level.id] = best === undefined ? moves : Math.min(best, moves);
-        addInto((progress.stats[level.id] ??= emptyCounters()), c);
-        addInto(progress.totals, c);
-        void saveProgress(progress);
-        game.enabled = false; // the card is up: keys and swipes must not reach the finished level
-        ui.showResult(moves, level.par, c, allSolved() && best === undefined, best ?? null);
-      },
-      onMoves: (m) => ui.setMoves(m),
-      onHintAvailable: (on) => ui.setHint(on),
-      onStuck: (on) => ui.setStuck(on),
-      onTip: (t) => ui.tip(t),
-      onEvent: (e) => { director.event(e); if (e.t === 'fall') director.fell(); },
-    }, { classic: settings.classic, firstLevel: i === 0 });
-    if (import.meta.env.DEV || location.search.includes('test')) {
-      Object.assign(window, { __bricked: game.debug(), __game: game, __load: load });
-    }
+  /** The saved data was replaced as a whole (an import or a reset): start over from it. */
+  function replaceAll(d: { settings: SettingsV2; progress: ProgressV2 }) {
+    ({ settings, progress } = d);
+    seenAchievements = Object.keys(progress.achievements).length;
+    clearSession(); // it belonged to the old progress
+    void saveProgress(progress);
+    void saveSettings(settings);
+    applySettings();
+    load(frontier());
+    toMenu();
+    settingsPage.show(settings, { version: __APP_VERSION__ }); // already open: shows the new values
   }
 
-  // The title sits over the first unsolved level, idling.
-  load(current);
+  // ---------------------------------------------------------------- start up
+
+  applySettings();
+  // Behind the title: the level in progress, or the first unsolved one, idling.
+  const last = loadSession();
+  const lastTarget = last?.moves ? findTarget(last.ref) : null;
+  load(lastTarget ?? frontier(), lastTarget ? last! : undefined);
   ui.tip(null);
 
+  /** The app may be killed at any moment once it is hidden: keep everything. */
+  const keepAll = () => {
+    const at = now.kind === 'test' ? null : game.snapshot();
+    if (at?.moves && ui.screen === 'hud') keepSession(at);
+    void saveSettings(settings);
+  };
   await setupNative(
     () => {
+      if (photo.active) { photo.back(); return true; }
       if (guide.isOpen) { guide.close(); return true; }
-      if (ui.settingsOpen) { ui.openSettings(false); return true; }
-      if (ui.screen === 'hud') { toLevels(); return true; }
-      return false;
+      if (Overlay.closeTop()) return true;
+      if (editor.visible) { editor.back(); return true; }
+      if (myLevels.back()) return true;
+      if (map.visible) { toMenu(); return true; }
+      if (ui.screen === 'hud') { pauseLevel(); return true; }
+      return false; // title and main menu: leave the app
     },
-    () => sound.suspend(true),
+    () => { keepAll(); sound.suspend(true); },
     () => sound.suspend(false),
   );
 
@@ -175,24 +640,47 @@ async function main() {
   window.addEventListener('pointerdown', wake, { passive: true });
   window.addEventListener('keydown', wake);
 
-  let last = performance.now();
+  let lastFrame = performance.now();
   let frame = 0;
   let timeScale = 1;
-  document.addEventListener('visibilitychange', () => { last = performance.now(); });
-  stage.renderer.setAnimationLoop((now: number) => {
-    // On menus the board only idles behind a blurred panel: half rate saves a phone's battery.
-    if (ui.screen !== 'hud' && !guide.isOpen && (++frame & 1)) return;
-    const dt = Math.min((now - last) / 1000, 0.1) * timeScale;
-    last = now;
+  let guideWasOpen = false;
+  // A level link pasted into a tab that already has the game open.
+  window.addEventListener('hashchange', () => { if (ui.screen !== 'title') playLink(); });
+  document.addEventListener('visibilitychange', () => { lastFrame = performance.now(); if (document.hidden) keepAll(); });
+  stage.renderer.setAnimationLoop((at: number) => {
+    // On menus the board only idles behind a panel: half rate saves a phone's battery.
+    const lively = ui.screen === 'hud' || guide.isOpen || photo.active || editor.visible || wardrobe.visible;
+    if (!lively && (++frame & 1)) return;
+    const dt = Math.min((at - lastFrame) / 1000, 0.1) * timeScale;
+    lastFrame = at;
     updateTweens(dt);
     game.update(dt);
-    if (pausedByGuide && !guide.isOpen) { pausedByGuide = false; if (ui.screen === 'hud') game.enabled = true; }
+    if (guideWasOpen && !guide.isOpen) resumePlay();
+    guideWasOpen = guide.isOpen;
     if (game.enabled && ui.screen === 'hud' && !guide.isOpen) director.idle(dt);
-    stage.render();
+    // The editor covers the screen with a stage of its own.
+    if (!editor.visible) stage.render();
   });
+  registerPwa();
 
-  if (import.meta.env.DEV) {
-    Object.assign(window, { __anim: { active: activeTweens, get timeScale() { return timeScale; }, set timeScale(v: number) { timeScale = v; } } });
+  if (HOOKS) {
+    const go = (ref: string | number) => {
+      const t = typeof ref === 'number' ? chapterTarget(0, ref) : ref.startsWith('daily') ? dailyTarget(ref) : findTarget(ref);
+      if (!t) return;
+      hideScreens();
+      load(t);
+      ui.hideResult();
+      ui.show('hud');
+      game.enabled = true;
+    };
+    Object.assign(window, {
+      __load: go,
+      __app: {
+        progress: () => progress, settings: () => settings, set: (s: Partial<SettingsV2>) => changeSettings({ ...settings, ...s }),
+        menu: toMenu, map: toMap, levels: toMyLevels, edit: toEditor, code: playCode,
+      },
+      __anim: { active: activeTweens, get timeScale() { return timeScale; }, set timeScale(v: number) { timeScale = v; } },
+    });
   }
 }
 

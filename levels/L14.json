@@ -6,8 +6,8 @@
     "S##%.....",
     ".........",
     ".........",
-    "..#g.g#..",
-    "...ggg...",
+    "..#..g#..",
+    "..gggg...",
     "....g....",
     "....#....",
     "....G...."
@@ -22,9 +22,9 @@
     }
   },
   "par": 13,
-  "solution": "RRRDRDDTLDLDD",
+  "solution": "RRDRRDDTLDLDD",
   "shortest": 1,
   "decoys": {
-    "rejoined, then tip up backwards onto the glass": "RRRDRDDTLDLDU"
+    "rejoined, then tip up backwards onto the glass": "RRDRRDDTLDLDU"
   }
 }

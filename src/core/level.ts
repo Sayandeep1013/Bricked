@@ -13,7 +13,8 @@ export interface LevelDef {
   id: string;
   name: string;
   caption?: string;
-  /** Rows of the map. `.` empty · `#` floor · `S` start · `G` goal · `g` glass · others via `legend`. */
+  /** Rows of the map. `.` empty · `#` floor · `S` start · `G` goal · `g` glass ·
+   *  `c` crumbling sandstone · `i` ice · others via `legend`. */
   map: string[];
   legend?: Record<string, LegendEntry>;
   /** Start state of each beam: true = in. */
@@ -32,6 +33,9 @@ export type Tile =
   | { t: 'floor' }
   | { t: 'goal' }
   | { t: 'glass' }
+  /** Crumbling sandstone; `i` is its index into `State.gone`. */
+  | { t: 'sand'; i: number }
+  | { t: 'ice' }
   | { t: 'bridge'; id: string; i: number }
   | { t: 'soft' | 'firm'; links: Link[] }
   | { t: 'split'; to: [Cell, Cell] };
@@ -46,6 +50,8 @@ export interface Level {
   beamIds: string[];
   beamCells: Record<string, Cell[]>;
   initBeams: string;
+  /** Every sandstone cell, row-major: the order of `State.gone`. */
+  sandCells: Cell[];
 }
 
 const VOID: Tile = { t: 'void' };
@@ -59,6 +65,7 @@ export function parseLevel(def: LevelDef): Level {
   const W = Math.max(...def.map.map((r) => r.length));
   const beamIds = Object.keys(def.bridges ?? {}).sort();
   const beamCells: Record<string, Cell[]> = {};
+  const sandCells: Cell[] = [];
   const tiles: Tile[][] = [];
   let start: Cell | null = null, goal: Cell | null = null;
   const fail = (msg: string): never => { throw new Error(`${def.id}: ${msg}`); };
@@ -74,6 +81,8 @@ export function parseLevel(def: LevelDef): Level {
       else if (ch === 'S') { tile = { t: 'floor' }; if (start) fail('two starts'); start = [x, y]; }
       else if (ch === 'G') { tile = { t: 'goal' }; if (goal) fail('two goals'); goal = [x, y]; }
       else if (ch === 'g') tile = { t: 'glass' };
+      else if (ch === 'c') { tile = { t: 'sand', i: sandCells.length }; sandCells.push([x, y]); }
+      else if (ch === 'i') tile = { t: 'ice' };
       else if (leg?.type === 'bridge') {
         const i = beamIds.indexOf(leg.id);
         if (i < 0) fail(`beam ${leg.id} has no start state in "bridges"`);
@@ -92,10 +101,11 @@ export function parseLevel(def: LevelDef): Level {
   if (!goal) fail('no goal (G)');
   for (const id of beamIds) if (!beamCells[id]) fail(`beam ${id} has no cells on the map`);
   const L: Level = {
-    def, W, H, tiles, start: start!, goal: goal!, beamIds, beamCells,
+    def, W, H, tiles, start: start!, goal: goal!, beamIds, beamCells, sandCells,
     initBeams: beamIds.map((id) => (def.bridges![id] ? '1' : '0')).join(''),
   };
-  // E8: split targets must always hold (floor, glass or a plate), and differ.
+  // E8: split targets must always hold (floor, glass or a plate), and differ. Not sandstone, which may
+  // be gone by a second split, and not ice, where a half set down has no direction to slide in (§26).
   for (const row of tiles) for (const t of row) {
     if (t.t !== 'split') continue;
     for (const [x, y] of t.to) {
@@ -108,5 +118,5 @@ export function parseLevel(def: LevelDef): Level {
 }
 
 export function initialState(L: Level): State {
-  return { body: { k: 'S', x: L.start[0], y: L.start[1] }, beams: L.initBeams };
+  return { body: { k: 'S', x: L.start[0], y: L.start[1] }, beams: L.initBeams, gone: '0'.repeat(L.sandCells.length) };
 }

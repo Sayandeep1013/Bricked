@@ -12,7 +12,7 @@ const GRAVITY = 9;
 const FALL_S = 0.95;
 const TAU = Math.PI * 2;
 
-type P2 = readonly [number, number];
+export type P2 = readonly [number, number];
 
 export interface GlassMats {
   slab: THREE.ShaderMaterial;      // shared whole-glass material
@@ -28,7 +28,7 @@ interface Shard {
 }
 
 /** Small deterministic PRNG (mulberry32). */
-function rng(seed: number) {
+export function rng(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -40,14 +40,14 @@ function rng(seed: number) {
 }
 
 /**
- * Radial fracture: rays from an off-centre impact point to the edge make 7 wedges, and a few wedges
- * are cut again across, so a tile gives 8–12 convex pieces. The crack lines trace the same cuts.
+ * Radial fracture: rays from an off-centre impact point to the edge make `n` wedges, and up to
+ * `maxCuts` of them are cut again across, so a glass tile gives 8–12 convex pieces. The crack lines
+ * trace the same cuts. Sandstone breaks with the same cuts, only fewer and blunter.
  */
-function fracture(seed: number) {
+export function fracture(seed: number, h = TILE / 2, n = 7, maxCuts = 5) {
   const r = rng(seed);
-  const h = TILE / 2;
   const c: P2 = [(r() - 0.5) * 0.24, (r() - 0.5) * 0.24];
-  const n = 7, step = TAU / n, a0 = r() * TAU;
+  const step = TAU / n, a0 = r() * TAU;
   const ang: number[] = [];
   for (let i = 0; i < n; i++) ang.push(a0 + i * step + (r() - 0.5) * step * 0.6);
   const hit = (a: number): P2 => {
@@ -65,7 +65,7 @@ function fracture(seed: number) {
   const cut = ang.map(() => 0.35 + 0.3 * r());
   const along = (i: number): P2 => [c[0] + (edge[i][0] - c[0]) * cut[i], c[1] + (edge[i][1] - c[1]) * cut[i]];
   const split = new Set<number>();
-  const k = 1 + Math.floor(r() * 5);
+  const k = 1 + Math.floor(r() * maxCuts);
   while (split.size < k) split.add(Math.floor(r() * n));
 
   const pieces: P2[][] = [];

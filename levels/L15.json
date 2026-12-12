@@ -2,9 +2,9 @@
   "id": "L15",
   "name": "Keystone",
   "map": [
-    "S#gg#ggxAA%......",
-    "##...............",
-    "##........#.....q",
+    "S##ggg##AA%......",
+    ".###g#x#.........",
+    "....####..#.....q",
     "..........#BB####",
     ".............#...",
     ".............#...",
@@ -49,11 +49,11 @@
     "A": false,
     "B": false
   },
-  "par": 22,
-  "solution": "DRURRRRRRDTUDLLLLTRRDD",
+  "par": 26,
+  "solution": "RDRRRLURDRURRDTUDLLLLTRRDD",
   "shortest": 4,
   "decoys": {
-    "no footing change: cracks the first glass": "RR",
-    "cube walks onto the closed bridge": "DRURRRRRRDR"
+    "straight on: cracks the first glass": "RR",
+    "cube walks onto the closed bridge": "RDRRRLURDRURRDR"
   }
 }

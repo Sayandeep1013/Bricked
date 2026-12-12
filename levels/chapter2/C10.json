@@ -1,0 +1,23 @@
+{
+  "id": "C10",
+  "name": "Long Glide",
+  "map": [
+    "S##%...",
+    ".......",
+    "#iiiii#",
+    "#..i...",
+    "#.##...",
+    "####...",
+    "...G..."
+  ],
+  "legend": {
+    "%": { "type": "split", "to": [[0, 2], [6, 2]] }
+  },
+  "par": 17,
+  "solution": "RRDDDRRUTLDDDRRRD",
+  "shortest": 1,
+  "decoys": {
+    "slide straight to the other half: you join on the far shore, with nowhere to go": "RRRD",
+    "up the middle over the ice: the half slides off the far side": "RRDDDRRRUU"
+  }
+}

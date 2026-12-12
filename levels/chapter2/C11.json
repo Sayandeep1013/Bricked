@@ -1,0 +1,24 @@
+{
+  "id": "C11",
+  "name": "Meltwater",
+  "map": [
+    "S##....",
+    "####...",
+    "cc###i.",
+    ".cx#ii.",
+    "...#iA.",
+    ".....G."
+  ],
+  "legend": {
+    "A": { "type": "bridge", "id": "A" },
+    "x": { "type": "firm", "links": [{ "bridge": "A", "mode": "open" }] }
+  },
+  "bridges": { "A": false },
+  "par": 18,
+  "solution": "DRRDUULDRDRDRULDRD",
+  "shortest": 1,
+  "decoys": {
+    "back over the sandstone for a better footing: it has gone": "DRRDURDLU",
+    "onto the ice sideways from the plate": "DRRDRUR"
+  }
+}

@@ -18,8 +18,8 @@
   left: -17px; top: -17px;
   width: 34px; height: 34px;
   border-radius: 50%;
-  background: rgba(247, 238, 92, 0.92);
-  box-shadow: 0 0 0 2px var(--ink-soft), 0 6px 14px rgba(107, 92, 12, 0.2);
+  background: var(--pill);
+  box-shadow: 0 0 0 2px var(--ink-soft), 0 6px 14px rgb(var(--ink-rgb) / 0.2);
   animation: coach-drag 2400ms infinite;
 }
 .coach-trail {
@@ -28,7 +28,7 @@
   width: var(--len);
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(to right, rgba(107, 92, 12, 0), rgba(107, 92, 12, 0.28));
+  background: linear-gradient(to right, rgb(var(--ink-rgb) / 0), rgb(var(--ink-rgb) / 0.28));
   transform-origin: 0 50%;
   transform: rotate(var(--ang)) scaleX(0);
   animation: coach-trail 2400ms infinite;
@@ -53,7 +53,7 @@
   left: -7px; top: -7px;
   width: 14px; height: 14px;
   border-radius: 50%;
-  background: rgba(247, 238, 92, 0.92);
+  background: var(--pill);
   box-shadow: 0 0 0 2px var(--ink-soft);
 }
 .coach-arrow {
@@ -72,8 +72,8 @@
   left: -13px; top: -13px;
   width: 26px; height: 26px;
   border-radius: 50%;
-  background: rgba(247, 238, 92, 0.92);
-  box-shadow: 0 0 0 2px var(--ink-soft), 0 5px 12px rgba(107, 92, 12, 0.18);
+  background: var(--pill);
+  box-shadow: 0 0 0 2px var(--ink-soft), 0 5px 12px rgb(var(--ink-rgb) / 0.18);
   animation: coach-press 1800ms ease-in-out infinite;
 }
 .coach-ring {
@@ -108,11 +108,11 @@
   white-space: nowrap;
   padding: 6px 12px;
   border-radius: 999px;
-  background: rgba(247, 238, 92, 0.92);
+  background: var(--pill);
   color: var(--ink);
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   line-height: 1.3;
-  box-shadow: 0 4px 12px rgba(107, 92, 12, 0.12);
+  box-shadow: 0 4px 12px rgb(var(--ink-rgb) / 0.12);
 }
 .coach-tap .coach-label { top: 46px; }
 
@@ -125,12 +125,12 @@
   transform: translateX(-50%);
   padding: 9px 16px;
   border-radius: 999px;
-  background: rgba(247, 238, 92, 0.92);
+  background: var(--pill);
   color: var(--ink);
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
   line-height: 1.35;
   text-align: center;
-  box-shadow: 0 4px 14px rgba(107, 92, 12, 0.14);
+  box-shadow: 0 4px 14px rgb(var(--ink-rgb) / 0.14);
 }
 
 @keyframes coach-in {

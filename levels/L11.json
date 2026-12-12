@@ -3,25 +3,25 @@
   "name": "Halves",
   "caption": "The split tile parts you. Halves rejoin side by side.",
   "map": [
-    "S##%.#",
-    ".....#",
-    ".....#",
-    ".....#",
-    ".....G"
+    "S##%..##",
+    ".......#",
+    ".......#",
+    ".......#",
+    ".......G"
   ],
   "legend": {
     "%": {
       "type": "split",
       "to": [
-        [5, 0],
-        [5, 3]
+        [7, 2],
+        [6, 0]
       ]
     }
   },
-  "par": 5,
-  "solution": "RRDDD",
+  "par": 8,
+  "solution": "RRDTRDDD",
   "shortest": 1,
   "decoys": {
-    "bring the lower cube up: they rejoin too high and reach the bowl lying": "RRTUUDDD"
+    "bring only one half over: they rejoin too high and reach the goal lying": "RRTRDDD"
   }
 }

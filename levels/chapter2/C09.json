@@ -1,0 +1,23 @@
+{
+  "id": "C09",
+  "name": "Icy Ledges",
+  "map": [
+    "S.....",
+    "####i.",
+    "#####.",
+    "iixii.",
+    "....A.",
+    "....G."
+  ],
+  "legend": {
+    "A": { "type": "bridge", "id": "A" },
+    "x": { "type": "firm", "links": [{ "bridge": "A", "mode": "open" }] }
+  },
+  "bridges": { "A": false },
+  "par": 18,
+  "solution": "DRRDURRDULLLURDRDD",
+  "shortest": 1,
+  "decoys": {
+    "tip down onto the ice by the plate: you slide off standing": "DRRDULD"
+  }
+}

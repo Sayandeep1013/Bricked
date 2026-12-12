@@ -4,14 +4,14 @@
   "map": [
     "S###g#..",
     "###ggg..",
-    "..#g##g#",
+    "###g##g#",
     "..#ggggG"
   ],
-  "par": 14,
-  "solution": "RRDLDRURULDRDR",
+  "par": 10,
+  "solution": "DRURDDRRDR",
   "shortest": 1,
   "decoys": {
     "tip up onto the glass": "RRDD",
-    "stand up on the glass in the middle": "RRDLDRR"
+    "stand up one pane too early": "DRURDR"
   }
 }

@@ -1,0 +1,173 @@
+/* Photo mode: the board with a few quiet controls. Everything else in #ui steps aside. */
+html[data-photo] #ui > *:not(.photo):not([class*="toast"]) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity 300ms ease, visibility 0s linear 300ms !important;
+}
+
+.photo {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  color: var(--ink);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 260ms ease, visibility 0s linear 260ms;
+}
+.photo.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 360ms ease; }
+
+/* Takes the gestures, and carries the same vignette as the export. */
+.photo-view { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+.photo-view:active { cursor: grabbing; }
+
+/* Size and place come from wordmarkLayout(), shared with the export. */
+.photo-mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-weight: 300;
+  line-height: 1;
+  opacity: 0.85;
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+.photo-mark.off { opacity: 0; }
+
+.photo-btn {
+  position: absolute;
+  top: var(--safe-t, 14px);
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), opacity 200ms ease;
+}
+.photo-btn svg { width: 22px; height: 22px; }
+.photo-btn:active { transform: scale(0.92); }
+.photo-close { left: max(14px, var(--safe-l, 0px)); }
+.photo-mark-btn { right: max(14px, var(--safe-r, 0px)); }
+.photo-mark-btn[aria-pressed="false"] { opacity: 0.55; }
+
+.photo-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 0 16px calc(var(--safe-b, 14px) + 10px);
+  pointer-events: none;
+  transform: translateY(14px);
+  transition: transform 420ms var(--ease-out);
+}
+.photo.on .photo-dock { transform: none; }
+.photo-dock button { pointer-events: auto; }
+
+.photo-note {
+  margin: 0;
+  max-width: 34ch;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 14px;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+.photo-note.on { opacity: 1; }
+
+.photo-filters { display: flex; gap: 6px; padding: 6px; border-radius: var(--radius, 22px); background: var(--card); }
+.photo-filters button {
+  min-width: 62px;
+  padding: 6px 6px 7px;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.photo-filters button[aria-pressed="true"] { background: var(--ink-wash, rgba(107, 92, 12, 0.12)); color: var(--ink); font-weight: 600; }
+.photo-swatch { width: 38px; height: 38px; overflow: hidden; border-radius: 50%; box-shadow: 0 0 0 1px var(--ink-faint); }
+.photo-filters button[aria-pressed="true"] .photo-swatch { box-shadow: 0 0 0 2px var(--ink); }
+.photo-swatch svg { display: block; width: 100%; height: 100%; }
+
+.photo-shutter {
+  width: 72px;
+  height: 72px;
+  padding: 6px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--card);
+  cursor: pointer;
+}
+.photo-shutter span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--accent);
+  transition: transform 180ms var(--ease-out), opacity 180ms ease;
+}
+.photo-shutter:active span, .photo.busy .photo-shutter span { transform: scale(0.86); }
+.photo.busy .photo-shutter span { opacity: 0.6; }
+
+/* A soft blink, not a flash: up at once, then an easy fade. */
+.photo-flash { position: absolute; inset: 0; background: #fffbe6; opacity: 0; pointer-events: none; transition: opacity 420ms ease; }
+.photo.blink .photo-flash { opacity: 0.35; transition-duration: 0s; }
+
+.photo-sheet {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: var(--safe-t, 14px) 16px calc(var(--safe-b, 14px) + 10px);
+  background: var(--bg, #e3dc4e);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 240ms ease, visibility 0s linear 240ms;
+}
+.photo-sheet.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 240ms ease; }
+.photo-sheet img {
+  min-height: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  object-fit: contain;
+  border-radius: 14px;
+  /* The page turns selection and callouts off; saving by long press needs them. */
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+.photo-sheet p { margin: 0; max-width: 36ch; font-size: 14px; text-align: center; color: var(--ink-soft); }
+.photo-sheet button { min-height: 48px; padding: 0 28px; border: 0; border-radius: 999px; background: var(--card); color: var(--ink); font-weight: 600; cursor: pointer; }
+
+/* Short, wide screens: filters and shutter side by side. */
+@media (max-height: 520px) {
+  .photo-dock { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  .photo-note { flex-basis: 100%; max-width: none; background: none; }
+  .photo-shutter { width: 60px; height: 60px; }
+}
+
+/* .still is set from reducedMotion(): fades only, and no blink. */
+.photo.still .photo-dock { transform: none; transition: none; }
+.photo.still .photo-btn:active, .photo.still .photo-shutter span { transform: none; }
+.photo.still.blink .photo-flash { opacity: 0; }

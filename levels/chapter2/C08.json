@@ -1,0 +1,18 @@
+{
+  "id": "C08",
+  "name": "Frosted Glass",
+  "map": [
+    "S###..",
+    "..##..",
+    ".##gg.",
+    ".##gg.",
+    ".##iiG"
+  ],
+  "par": 15,
+  "solution": "RRDLDRULDLURDDR",
+  "shortest": 1,
+  "decoys": {
+    "stand up on the glass": "RRDD",
+    "onto the ice sideways, below the glass": "RRDLDRD"
+  }
+}
