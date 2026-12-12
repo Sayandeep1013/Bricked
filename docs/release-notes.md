@@ -1,5 +1,3 @@
-- Bricked now updates itself. This is the last version you install by hand.
-- The brick has found its voice: greetings, true brick facts and kinder words after a fall.
-- The result card notices how you played.
-- Stats now come in other words too, such as cups of tea.
-- Every level has a line of its own.
+- Updates now load inside Bricked in a few seconds: no installer, no switches, no leaving the app.
+- If a new version ever fails to start, your old one comes back by itself.
+- Coming from an older version? Install this one by hand. The next ones arrive by themselves.

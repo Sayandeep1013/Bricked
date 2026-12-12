@@ -1,23 +1,23 @@
-// The update panel (GAME_PLAN §30): what's new, a download bar, and the install, all over the game.
-import { canUpdate, putOff, setResume, updater } from '../app/updates';
+// The update panel (GAME_PLAN §30): what's new, a download bar and the switch, all over the game.
+import { canUpdate, putOff, updater } from '../app/updates';
 import type { Update } from '../core/release';
 import { Overlay } from './hud';
 
 export interface UpdateHandlers {
-  /** Just before the app is replaced: save everything. */
-  onInstall(): void;
+  /** Just before the game reloads as the new version: save everything. */
+  onSwitch(): void;
+  /** This version needs a whole new app: open the page that has it. */
+  onGetApp(version: string): void;
   onClose(): void;
 }
 
-type Step = 'offer' | 'allow' | 'download' | 'install' | 'problem';
+type Step = 'offer' | 'app' | 'download' | 'switch' | 'problem';
 
 const mb = (n: number) => `${(n / 1_000_000).toFixed(1)} MB`;
 const PROBLEM: Record<string, string> = {
   network: 'The download stopped. Check your connection and try again.',
   damaged: 'The download arrived damaged, so it was thrown away. Try again.',
-  invalid: 'This update can’t be installed over your version. Nothing was changed.',
-  access: 'Your phone doesn’t allow updates from inside the app.',
-  install: 'Android couldn’t install the update. Your game is unchanged.',
+  invalid: 'This update didn’t pass its checks, so it wasn’t used. Your game is unchanged.',
 };
 
 export class UpdatePanel {
@@ -47,33 +47,24 @@ export class UpdatePanel {
     void updater.addListener('progress', ({ done, total }) => {
       if (this.step === 'download') this.bar(done, total > 0 ? total : this.u?.size ?? 0);
     });
-    void updater.addListener('result', (r) => {
-      if (this.step !== 'install') return;
-      if (r.state === 'asking') this.say('Android is asking for your OK. Choose Update.');
-      else if (r.state === 'cancelled') this.show(this.u!);
-      else this.problem('install');
-    });
   }
 
   get visible() { return this.ov.visible; }
 
   show(u: Update) {
     this.u = u;
-    this.set('offer');
+    this.set(u.url ? 'offer' : 'app');
     this.ov.show();
   }
-
-  /** Straight to the download: the player had already said yes before Android closed the app. */
-  resume(u: Update) { this.show(u); void this.run(); }
 
   private set(step: Step, text = '') {
     this.step = step;
     const u = this.u!;
     const words: Record<Step, [small: string, title: string, say: string, back: string, go: string]> = {
       offer: ['New version', `Bricked ${u.version}`, `${u.size ? `${mb(u.size)}. ` : ''}Your progress stays as it is.`, 'Later', 'Update now'],
-      allow: ['One time only', 'Allow updates', 'Android needs your permission before Bricked can update itself. Turn on the switch on the next screen, then go back.', 'Not now', 'Open the switch'],
+      app: ['New version', `Bricked ${u.version}`, 'This one is bigger than usual and needs a fresh copy of the app. Your progress stays as it is.', 'Later', 'Get the app'],
       download: ['Downloading', `Bricked ${u.version}`, '', 'Cancel', ''],
-      install: ['Almost there', 'Installing', 'Bricked closes for a moment while Android swaps in the new version.', '', ''],
+      switch: ['Almost there', 'Fresh bricks', 'Bricked will blink, and then you’re up to date.', '', ''],
       problem: ['Update', 'That didn’t work', text, 'Close', 'Try again'],
     };
     const [small, title, say, back, go] = words[step];
@@ -86,11 +77,11 @@ export class UpdatePanel {
       n.hidden = !label;
     }
     const notes = this.ov.q('.pn-notes');
-    notes.hidden = step !== 'offer' || !u.notes.length;
+    notes.hidden = (step !== 'offer' && step !== 'app') || !u.notes.length;
     notes.replaceChildren(...u.notes.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; }));
     const bar = this.ov.q('.pn-bar');
-    bar.hidden = step !== 'download' && step !== 'install';
-    bar.classList.toggle('busy', step === 'install');
+    bar.hidden = step !== 'download' && step !== 'switch';
+    bar.classList.toggle('busy', step === 'switch');
     if (step === 'download') this.bar(0, u.size);
   }
 
@@ -107,40 +98,29 @@ export class UpdatePanel {
     p.textContent = `${mb(done)} of ${mb(total)}`;
   }
 
-  private problem(code: string) { this.set('problem', PROBLEM[code] ?? PROBLEM.install); }
+  private problem(code: string) { this.set('problem', PROBLEM[code] ?? PROBLEM.invalid); }
 
   private async go() {
-    if (this.step === 'allow') {
-      setResume(this.u!.version);
-      const { allowed } = await updater.requestAccess().catch(() => ({ allowed: false }));
-      if (!this.visible) return;
-      if (allowed) await this.run();
-      else this.set('allow');
-    } else if (this.step === 'offer' || this.step === 'problem') await this.run();
-  }
-
-  private async run() {
     const u = this.u!;
+    if (this.step === 'app') { this.h.onGetApp(u.version); return; }
+    if (this.step !== 'offer' && this.step !== 'problem') return;
     try {
-      if (!(await updater.access()).allowed) { this.set('allow'); return; }
-      setResume(undefined);
       this.set('download');
       await updater.download({ url: u.url, sha256: u.sha256, version: u.version });
-      if (this.step !== 'download') return; // cancelled just as it finished
-      this.set('install');
-      this.h.onInstall();
-      await updater.install({ version: u.version });
+      if ((this.step as Step) !== 'download') return; // cancelled just as it finished
+      this.set('switch');
+      this.h.onSwitch();
+      await updater.apply({ version: u.version });
     } catch (e) {
-      const code = (e as { code?: string }).code ?? 'install';
+      const code = (e as { code?: string }).code ?? 'invalid';
       if (code !== 'cancelled') this.problem(code);
     }
   }
 
-  /** The left button, Escape and Android back. An install under way can't be stopped. */
+  /** The left button, Escape and Android back. The switch itself can't be stopped. */
   private back() {
-    if (this.step === 'install') return;
+    if (this.step === 'switch') return;
     if (this.step === 'download') { this.set('offer'); void updater.cancel(); return; }
-    setResume(undefined);
     if (this.step !== 'problem') putOff(this.u!.version);
     this.ov.hide();
     this.h.onClose();

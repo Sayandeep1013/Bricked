@@ -28,20 +28,10 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
-
-        <!-- In-app updates: the installer's answer, and the moment the new version is in place. -->
-        <receiver android:name=".UpdateReceiver" android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
     </application>
 
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- In-app updates (GAME_PLAN §30). Builds for Google Play must drop these: the store updates apps itself. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Nothing that installs packages belongs here: in-app updates only swap web files (GAME_PLAN §30). -->
 </manifest>

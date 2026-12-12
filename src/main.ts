@@ -10,7 +10,7 @@ import { activeTweens, setReducedMotion, updateTweens } from './anim/motion';
 import { Game, type GameSnapshot } from './app/game';
 import { haptic, isNative, setHaptics, setupNative, shareTextNative } from './app/platform';
 import { registerPwa } from './app/pwa';
-import { checkForUpdate, resumeFor, wasPutOff } from './app/updates';
+import { canUpdate, checkForUpdate, putOff, updater, wasPutOff } from './app/updates';
 import {
   type CustomLevel, type ProgressV2, type SettingsV2, exportCode, importCode, loadAll, resetAll, saveProgress, saveSettings,
 } from './app/store';
@@ -440,10 +440,9 @@ async function main() {
   /** Opens by itself only on the main menu, never over a level, and once per version. */
   function offerUpdate() {
     if (!waiting || !menu.visible || Overlay.anyOpen || guide.isOpen || updatePanel.visible) return;
-    if (resumeFor() === waiting.version) updatePanel.resume(waiting);
-    else if (!wasPutOff(waiting.version)) updatePanel.show(waiting);
+    if (!wasPutOff(waiting.version)) updatePanel.show(waiting);
   }
-  const autoUpdate = () => { if (settings.updates || resumeFor()) void lookForUpdate().then(offerUpdate); };
+  const autoUpdate = () => { if (settings.updates) void lookForUpdate().then(offerUpdate); };
 
   function toMap() {
     leaveHud();
@@ -638,7 +637,11 @@ async function main() {
       return state;
     },
   });
-  const updatePanel = new UpdatePanel(root, { onInstall: () => keepAll(), onClose: () => { if (menu.visible) refreshMenu(); } });
+  const updatePanel = new UpdatePanel(root, {
+    onSwitch: () => keepAll(),
+    onGetApp: (version) => { window.open(`https://github.com/Sayandeep1013/Bricked/releases/tag/v${version}`, '_blank'); },
+    onClose: () => { if (menu.visible) refreshMenu(); },
+  });
   const stats = new StatsPage(root, { onClose: () => stats.hide() });
   const achievements = new AchievementsPage(root, { onClose: () => { achievements.hide(); if (menu.visible) refreshMenu(); } });
   const wardrobe = new Wardrobe(root, {
@@ -713,6 +716,17 @@ async function main() {
   let frame = 0;
   let timeScale = 1;
   let guideWasOpen = false;
+  let started = false;
+  /** The first frame is drawn, so this version works: keep it, and say so if it is new (GAME_PLAN §30). */
+  async function settleUpdate() {
+    if (!canUpdate) return;
+    const { updated, undone } = await updater.ready().catch(() => ({ updated: undefined, undone: undefined }));
+    if (updated) toasts.push({ title: `Bricked ${updated}`, text: 'Fresh from the kiln. You’re up to date.' });
+    if (undone) {
+      putOff(undone); // no nagging: Check now still offers it
+      toasts.push({ title: `Bricked ${undone} didn’t start`, text: 'Your old version is back, nothing lost.' });
+    }
+  }
   // A level link pasted into a tab that already has the game open.
   window.addEventListener('hashchange', () => { if (ui.screen !== 'title') playLink(); });
   document.addEventListener('visibilitychange', () => { lastFrame = performance.now(); if (document.hidden) keepAll(); });
@@ -729,6 +743,7 @@ async function main() {
     if (game.enabled && ui.screen === 'hud' && !guide.isOpen) director.idle(dt);
     // The editor covers the screen with a stage of its own.
     if (!editor.visible) stage.render();
+    if (!started) { started = true; void settleUpdate(); }
   });
   registerPwa();
 

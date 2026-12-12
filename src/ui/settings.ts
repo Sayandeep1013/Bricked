@@ -131,7 +131,7 @@ const BODY = `
   ${group('About', `
     <div class="pn-row">${lab('Bricked', 'Made with calm, and one very patient brick')}<span class="pn-value" data-v="version"></span></div>
     ${canUpdate ? `<div class="pn-row pn-stack">
-      <div class="pn-line">${lab('Updates', 'New versions install right here, over this one')}
+      <div class="pn-line">${lab('Updates', 'New versions load right here, in a few seconds')}
         <button class="pn-btn" data-p="update">Check now</button></div>
       <p class="pn-msg" data-m="update" role="status"></p>
     </div>

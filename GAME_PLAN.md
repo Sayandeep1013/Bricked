@@ -668,6 +668,7 @@ and animated in the order the rules applied it.
 | 2026-12-12 | With the on-screen pad on a portrait screen, the board lifts just clear of the buttons. | Browser check: the pad hid the goal on a small phone. |
 | 2026-12-12 | In the app, photos and texts go through Android's share sheet, and shared level links point at the web version. | A WebView has no `navigator.share` and ignores downloads. |
 | 2026-12-12 | The app updates itself from GitHub releases (§30). | Owner's request: never leave the app to update. |
+| 2026-12-12 | Updates swap signed web files instead of installing APKs. | Play Protect blocked the APK way; this needs no permissions and no restart of the app. |
 | 2026-12-12 | A warm, dry voice for greetings, results, pauses and stats (§31). | Owner's request: livelier, with a human touch. |
 | 2026-12-12 | The website is built only by hand. | Owner's choice: the app comes first. |
 
@@ -1171,21 +1172,26 @@ still plays each one. If a level fails, change the level, not the limit.
 
 ## 30. In-app updates
 
-The Android app updates itself: the player never visits a website or a file manager.
+The Android app updates itself: the player never leaves it, installs a file or turns on a switch.
+
+The game is web files inside a small Android shell. An update downloads new web files, checks them and reloads the game as
+the new version. The first try installed whole APKs; Play Protect blocked that on the owner's phone ("Harmful app blocked"),
+most likely because an app from outside the Play Store asked to install packages. **Never add an install permission**: CI refuses.
 
 - **Finding one.** When the app opens or comes back (at most every 6 hours; Settings › About › Look for updates turns it off),
   or at once from Settings › About › Check now. It reads the repo's latest GitHub release. Drafts and pre-releases don't count.
 - **Offering it.** A panel on the main menu, never over a level, once per version. After "Later", a dot stays on Settings.
-- **Installing it.** Download with a progress bar, then these checks, then Android's own installer service:
-  the file comes from this repo's releases, matches the SHA-256 GitHub publishes, is this app, is newer, and has the same signature.
-- **What Android insists on.** The player turns on "Allow from this source" once. Android 12+ may still show its own
-  "Update this app?" dialog. Replacing an app always closes it: `UpdateReceiver` opens it again, or leaves a
-  notification where Android doesn't let it. Continue then returns to the same move.
+- **Checking it.** The bundle must come from this repo's releases, be newer, match its SHA-256, and carry a signature by the
+  app's own signing key over its version, native level and checksum. A release file that was
+  swapped or tampered with is refused. (The key is also in the repo's secrets, so keep the GitHub account safe.)
+- **If it doesn't start.** A new version is on trial until it has drawn its first frame. Otherwise the one before it comes back,
+  after 20 seconds or at the next launch, and isn't offered by itself again.
+- **When the Android code changes.** Raise `NATIVE_LEVEL` in `src/core/release.ts` and `UpdaterPlugin.java`. Older apps then say
+  "needs a fresh copy of the app" and open the release page. Keep this rare. Installing any new APK drops downloaded files.
 - **Publishing one.** Bump the version in `package.json`, write `docs/release-notes.md` (its first five bullets show in the
-  panel), and push the tag `vX.Y.Z`. CI refuses a tag that doesn't match or a build without the release key.
-- **Google Play** doesn't allow apps that update themselves. A Play build must drop the plugin and its permissions.
-- Code: `src/core/release.ts` (pure, tested), `src/app/updates.ts`, `src/ui/update.ts`, `UpdaterPlugin.java`, `UpdateReceiver.java`.
-  `?update-test` in a dev build fakes a release.
+  panel), and push the tag `vX.Y.Z`. CI builds and signs the APK and the bundle, and refuses a tag that doesn't match.
+- Code: `src/core/release.ts` (pure, tested), `src/app/updates.ts`, `src/ui/update.ts`, `UpdaterPlugin.java`,
+  `WebBundle.java` (tested in CI). In a dev build `?update-test` fakes a release (`=fail`, `=app` for the other endings).
 
 ## 31. The voice
 

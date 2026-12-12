@@ -1,55 +1,61 @@
 package com.sayandeep.bricked;
 
-import android.app.PendingIntent;
+import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
-import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
-import android.net.Uri;
 import android.os.Build;
-import android.provider.Settings;
+import android.os.Handler;
+import android.os.Looper;
 
-import androidx.activity.result.ActivityResult;
-
+import com.getcapacitor.Bridge;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
-import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.plugin.WebView;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
-import java.util.HashSet;
+import java.security.PublicKey;
+import java.security.cert.CertificateFactory;
 import java.util.Locale;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * In-app updates (GAME_PLAN §30): downloads a release of this app, checks it, and installs it over
- * this version. JavaScript decides when (src/app/updates.ts); this class trusts nothing it is given:
- * the file must come from this repo's releases, match its SHA-256, be this app, be newer, and carry
- * the same signature. Android checks the signature again itself.
+ * In-app updates (GAME_PLAN §30). The game is web files inside a small Android shell, so an update is
+ * just newer web files: no APK, no installer, no permissions. JavaScript decides when
+ * (src/app/updates.ts); this class trusts nothing it is given: a bundle must come from this repo's
+ * releases, be newer, match its SHA-256, and be signed with the key that signed this app.
+ *
+ * A new bundle is on trial until it calls ready(). If it doesn't, the one before it comes back.
  */
 @CapacitorPlugin(name = "Updater")
 public class UpdaterPlugin extends Plugin {
-    private static final String RELEASES = "https://github.com/Sayandeep1013/Bricked/releases/download/";
-    private static final long MAX_BYTES = 200L * 1024 * 1024;
+    /** Raise this together with NATIVE_LEVEL in src/core/release.ts when the game needs new Android code. */
+    static final int NATIVE_LEVEL = 1;
 
-    private static WeakReference<UpdaterPlugin> live = new WeakReference<>(null);
+    private static final String RELEASES = "https://github.com/Sayandeep1013/Bricked/releases/download/";
+    private static final long MAX_BYTES = 100L * 1024 * 1024;
+    private static final long TRIAL_MS = 20_000;
+
+    private static final String PREFS = "updater", BINARY = "binary", VERSION = "version", TRIAL = "trial",
+        OLD_VERSION = "oldVersion", OLD_PATH = "oldPath", UNDONE = "undone";
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean cancelled = false;
 
     /** A problem with words fit for the code in updates.ts, which turns them into a message. */
@@ -58,50 +64,69 @@ public class UpdaterPlugin extends Plugin {
         UpdateError(String code, String detail) { super(detail); this.code = code; }
     }
 
-    @Override
-    public void load() { live = new WeakReference<>(this); }
+    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
+    /** Where Capacitor remembers the folder it serves. It forgets it by itself when a new APK is installed. */
+    private static SharedPreferences served(Context c) { return c.getSharedPreferences(WebView.WEBVIEW_PREFS_NAME, Context.MODE_PRIVATE); }
+    private static File folder(Context c) { return new File(c.getFilesDir(), "web"); }
+
+    /** Before the game loads: start clean after a new APK, and undo a bundle that never got going. */
+    @SuppressLint("ApplySharedPref")
+    static void beforeStart(Context c) {
+        SharedPreferences p = prefs(c);
+        String binary = String.valueOf(versionCode(c));
+        if (!binary.equals(p.getString(BINARY, null))) {
+            WebBundle.remove(folder(c));
+            WebBundle.remove(new File(c.getCacheDir(), "updates"));
+            served(c).edit().remove(WebView.CAP_SERVER_PATH).commit();
+            p.edit().clear().putString(BINARY, binary).commit();
+        } else if (p.contains(TRIAL)) undo(c);
+    }
+
+    /** Back to what ran before. Returns its folder, or "" for the files inside the APK. */
+    @SuppressLint("ApplySharedPref")
+    private static String undo(Context c) {
+        SharedPreferences p = prefs(c);
+        String path = p.getString(OLD_PATH, "");
+        served(c).edit().putString(WebView.CAP_SERVER_PATH, path).commit();
+        p.edit().putString(UNDONE, p.getString(TRIAL, "")).putString(VERSION, p.getString(OLD_VERSION, ""))
+            .remove(TRIAL).remove(OLD_PATH).remove(OLD_VERSION).commit();
+        return path;
+    }
 
     @Override
-    protected void handleOnDestroy() { cancelled = true; worker.shutdown(); }
+    protected void handleOnDestroy() { cancelled = true; worker.shutdown(); main.removeCallbacksAndMessages(null); }
 
     // ------------------------------------------------------------------------------------------ calls
 
-    /** Whether Android already lets this app install updates. */
-    @PluginMethod
-    public void access(PluginCall call) { call.resolve(new JSObject().put("allowed", allowed())); }
-
-    /** Opens this app's own "Allow from this source" switch; resolves when the player comes back. */
-    @PluginMethod
-    public void requestAccess(PluginCall call) {
-        if (allowed()) { access(call); return; }
-        Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()));
-        try { startActivityForResult(call, i, "accessDone"); } catch (RuntimeException e) { call.reject("No settings screen", "access"); }
-    }
-
-    @ActivityCallback
-    private void accessDone(PluginCall call, ActivityResult result) { if (call != null) access(call); }
-
-    /** Downloads and checks { url, sha256, version }. Sends "progress" { done, total }. */
+    /** Downloads, checks and unpacks { url, sha256, version }. Sends "progress" { done, total }. */
     @PluginMethod
     public void download(PluginCall call) {
         final String url = call.getString("url", ""), sha = call.getString("sha256", "").toLowerCase(Locale.ROOT);
         final String version = call.getString("version", "");
-        if (!url.startsWith(RELEASES) || url.contains("..") || !sha.matches("[0-9a-f]{64}") || !version.matches("[0-9.]{1,20}")) {
-            call.reject("Not a Bricked release", "invalid");
+        if (!url.startsWith(RELEASES) || url.contains("..") || !url.endsWith(".zip") || !sha.matches("[0-9a-f]{64}")
+            || !WebBundle.newer(version, current())) {
+            call.reject("Not a newer Bricked release", "invalid");
             return;
         }
         cancelled = false;
         worker.execute(() -> {
+            File zip = new File(getContext().getCacheDir(), "update.zip");
             try {
-                File apk = file(version);
-                // Already here from an earlier try (the app may have been closed in between).
-                if (!apk.exists() || !sha.equals(hash(apk))) fetch(url, sha, apk);
-                verify(apk);
+                // The signature first: it is tiny, and without it there is nothing to download.
+                ByteArrayOutputStream sig = new ByteArrayOutputStream();
+                fetch(url + ".sig", sig, 8 * 1024, false);
+                if (!WebBundle.signedBy(appKey(), NATIVE_LEVEL, version, sha, sig.toByteArray())) throw new UpdateError("invalid", "Not signed with this app's key");
+                String got;
+                try (OutputStream out = new FileOutputStream(zip)) { got = fetch(url, out, MAX_BYTES, true); }
+                if (!sha.equals(got)) throw new UpdateError("damaged", "The download doesn't match its checksum");
+                WebBundle.unpack(zip, new File(folder(getContext()), version));
                 call.resolve();
             } catch (UpdateError e) {
                 call.reject(e.getMessage(), e.code);
             } catch (Exception e) {
                 call.reject(String.valueOf(e.getMessage()), cancelled ? "cancelled" : "network");
+            } finally {
+                zip.delete();
             }
         });
     }
@@ -109,158 +134,106 @@ public class UpdaterPlugin extends Plugin {
     @PluginMethod
     public void cancel(PluginCall call) { cancelled = true; call.resolve(); }
 
-    /** Installs a checked download. Success ends this process; anything else arrives as "result". */
+    /** Switches to a downloaded { version } and loads it. */
     @PluginMethod
-    public void install(PluginCall call) {
-        final String version = call.getString("version", "");
-        if (!version.matches("[0-9.]{1,20}")) { call.reject("Bad version", "invalid"); return; }
+    @SuppressLint("ApplySharedPref")
+    public void apply(PluginCall call) {
+        String version = call.getString("version", "");
+        File dir = new File(folder(getContext()), version);
+        if (!WebBundle.newer(version, current()) || !new File(dir, "index.html").isFile()) { call.reject("Nothing to switch to", "invalid"); return; }
+        Context c = getContext();
+        prefs(c).edit().putString(OLD_PATH, served(c).getString(WebView.CAP_SERVER_PATH, "")).putString(OLD_VERSION, prefs(c).getString(VERSION, ""))
+            .putString(TRIAL, version).putString(VERSION, version).remove(UNDONE).commit();
+        served(c).edit().putString(WebView.CAP_SERVER_PATH, dir.getPath()).commit();
+        call.resolve();
+        main.postDelayed(() -> { if (prefs(c).contains(TRIAL)) serve(undo(c)); }, TRIAL_MS);
+        serve(dir.getPath());
+    }
+
+    /** The game is up and running. Tells { updated } right after an update, { undone } if one had to be taken back. */
+    @PluginMethod
+    public void ready(PluginCall call) {
+        main.removeCallbacksAndMessages(null);
+        Context c = getContext();
+        SharedPreferences p = prefs(c);
+        JSObject out = new JSObject();
+        if (p.contains(TRIAL)) out.put("updated", p.getString(TRIAL, ""));
+        if (p.contains(UNDONE)) out.put("undone", p.getString(UNDONE, ""));
+        p.edit().remove(TRIAL).remove(OLD_PATH).remove(OLD_VERSION).remove(UNDONE).apply();
+        call.resolve(out);
+        // Only the bundle in use is worth keeping.
+        String keep = p.getString(VERSION, "");
         worker.execute(() -> {
-            try {
-                File apk = file(version);
-                verify(apk);
-                commit(apk);
-                call.resolve();
-            } catch (UpdateError e) {
-                call.reject(e.getMessage(), e.code);
-            } catch (Exception e) {
-                call.reject(String.valueOf(e.getMessage()), "install");
-            }
+            File[] all = folder(c).listFiles();
+            if (all != null) for (File f : all) if (!f.getName().equals(keep)) WebBundle.remove(f);
         });
     }
 
     // ------------------------------------------------------------------------------------------ work
 
-    private boolean allowed() {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getContext().getPackageManager().canRequestPackageInstalls();
+    private void serve(String path) {
+        main.post(() -> {
+            bridge.getWebView().clearCache(true); // files only: the game's saved progress is not in there
+            if (path.isEmpty()) bridge.setServerAssetPath(Bridge.DEFAULT_WEB_ASSET_DIR);
+            else bridge.setServerBasePath(path);
+        });
     }
 
-    private File file(String version) throws IOException {
-        File dir = new File(getContext().getCacheDir(), "updates");
-        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("No room for the update");
-        return new File(dir, "bricked-" + version + ".apk");
+    /** The version of the web files in use. */
+    private String current() {
+        String v = prefs(getContext()).getString(VERSION, "");
+        if (!v.isEmpty()) return v;
+        try { return getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0).versionName; }
+        catch (PackageManager.NameNotFoundException e) { return ""; }
     }
 
-    private void fetch(String url, String sha, File to) throws Exception {
-        // Only ever keep one download.
-        File[] old = to.getParentFile().listFiles();
-        if (old != null) for (File f : old) f.delete();
-        File part = new File(to.getPath() + ".part");
+    @SuppressWarnings("deprecation")
+    private static long versionCode(Context c) {
+        try {
+            PackageInfo p = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            return Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode;
+        } catch (PackageManager.NameNotFoundException e) { return 0; }
+    }
+
+    /** The public half of the key this app is signed with. */
+    @SuppressWarnings("deprecation")
+    @SuppressLint("PackageManagerGetSignatures")
+    private PublicKey appKey() throws Exception {
+        PackageManager pm = getContext().getPackageManager();
+        String me = getContext().getPackageName();
+        Signature[] s = Build.VERSION.SDK_INT >= 28
+            ? pm.getPackageInfo(me, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo.getApkContentsSigners()
+            : pm.getPackageInfo(me, PackageManager.GET_SIGNATURES).signatures;
+        return CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(s[0].toByteArray())).getPublicKey();
+    }
+
+    /** Copies a URL into `out` and returns its SHA-256. */
+    private String fetch(String url, OutputStream out, long max, boolean tell) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(20000);
         c.setRequestProperty("Accept-Encoding", "identity"); // so the length is the real one
         try {
-            if (c.getResponseCode() != 200) throw new UpdateError("network", "HTTP " + c.getResponseCode());
+            if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
             long total = c.getContentLength(), done = 0, told = 0;
             MessageDigest md = MessageDigest.getInstance("SHA-256");
-            try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(part)) {
+            try (InputStream in = c.getInputStream()) {
                 byte[] buf = new byte[32 * 1024];
                 for (int n; (n = in.read(buf)) > 0; ) {
                     if (cancelled) throw new UpdateError("cancelled", "Cancelled");
+                    if ((done += n) > max) throw new UpdateError("invalid", "Too large");
                     out.write(buf, 0, n);
                     md.update(buf, 0, n);
-                    done += n;
-                    if (done > MAX_BYTES) throw new UpdateError("invalid", "Too large");
                     long now = System.nanoTime() / 1_000_000;
-                    if (now - told > 60 || done == total) {
+                    if (tell && (now - told > 60 || done == total)) {
                         told = now;
                         notifyListeners("progress", new JSObject().put("done", done).put("total", total));
                     }
                 }
             }
-            if (!sha.equals(hex(md.digest()))) throw new UpdateError("damaged", "The download doesn't match its checksum");
-            if (!part.renameTo(to)) throw new IOException("Couldn't keep the download");
+            return WebBundle.hex(md);
         } finally {
             c.disconnect();
-            part.delete(); // gone already if it was renamed
         }
-    }
-
-    /** This app, newer, and signed with the same key. Deletes the file if not. */
-    private void verify(File apk) throws UpdateError {
-        PackageManager pm = getContext().getPackageManager();
-        int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
-        PackageInfo next = pm.getPackageArchiveInfo(apk.getPath(), flags), mine;
-        try { mine = pm.getPackageInfo(getContext().getPackageName(), flags); } catch (PackageManager.NameNotFoundException e) {
-            throw new UpdateError("invalid", "Can't read this app");
-        }
-        String bad = null, code = "invalid";
-        if (next == null || !mine.packageName.equals(next.packageName)) { bad = "Not a Bricked app"; code = "damaged"; }
-        else if (versionCode(next) <= versionCode(mine)) bad = "Not newer than this version";
-        else {
-            Set<String> a = signers(mine), b = signers(next);
-            // Some Android versions can't read a file's signers; the system's own check still applies.
-            if (!b.isEmpty() && !a.equals(b)) bad = "Signed with a different key";
-        }
-        if (bad != null) { apk.delete(); throw new UpdateError(code, bad); }
-    }
-
-    @SuppressWarnings("deprecation")
-    private static long versionCode(PackageInfo p) { return Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode; }
-
-    @SuppressWarnings("deprecation")
-    private static Set<String> signers(PackageInfo p) {
-        Signature[] all = Build.VERSION.SDK_INT >= 28
-            ? (p.signingInfo == null ? null : p.signingInfo.getApkContentsSigners())
-            : p.signatures;
-        Set<String> out = new HashSet<>();
-        if (all != null) for (Signature s : all) out.add(s.toCharsString());
-        return out;
-    }
-
-    private void commit(File apk) throws IOException {
-        Context ctx = getContext();
-        PackageInstaller pi = ctx.getPackageManager().getPackageInstaller();
-        PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        p.setAppPackageName(ctx.getPackageName());
-        p.setSize(apk.length());
-        // Android 12+ lets an app update itself without asking again. If it disagrees, it asks.
-        if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-        int id = pi.createSession(p);
-        try (PackageInstaller.Session s = pi.openSession(id)) {
-            try (InputStream in = new FileInputStream(apk); OutputStream out = s.openWrite("bricked", 0, apk.length())) {
-                byte[] buf = new byte[64 * 1024];
-                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-                s.fsync(out);
-            }
-            UpdateReceiver.expect(ctx);
-            Intent i = new Intent(ctx, UpdateReceiver.class).setAction(UpdateReceiver.STATUS);
-            // Mutable: the installer adds the outcome to it. It can only ever reach our own receiver.
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
-            s.commit(PendingIntent.getBroadcast(ctx, id, i, flags).getIntentSender());
-        } catch (IOException | RuntimeException e) {
-            try { pi.abandonSession(id); } catch (RuntimeException ignored) { /* already gone */ }
-            throw e;
-        }
-    }
-
-    /** From UpdateReceiver: Android wants the player's OK. Shows its dialog over the game. */
-    static boolean confirm(Intent dialog) {
-        UpdaterPlugin p = live.get();
-        if (p == null || p.getActivity() == null) return false;
-        p.getActivity().startActivity(dialog);
-        p.notifyListeners("result", new JSObject().put("state", "asking"));
-        return true;
-    }
-
-    /** From UpdateReceiver: the install didn't happen. */
-    static void failed(boolean cancelled, String detail) {
-        UpdaterPlugin p = live.get();
-        if (p != null) p.notifyListeners("result", new JSObject().put("state", cancelled ? "cancelled" : "failed").put("detail", detail));
-    }
-
-    private static String hash(File f) throws Exception {
-        MessageDigest md = MessageDigest.getInstance("SHA-256");
-        try (InputStream in = new FileInputStream(f)) {
-            byte[] buf = new byte[64 * 1024];
-            for (int n; (n = in.read(buf)) > 0; ) md.update(buf, 0, n);
-        }
-        return hex(md.digest());
-    }
-
-    private static String hex(byte[] b) {
-        StringBuilder s = new StringBuilder();
-        for (byte x : b) s.append(String.format(Locale.ROOT, "%02x", x));
-        return s.toString();
     }
 }
