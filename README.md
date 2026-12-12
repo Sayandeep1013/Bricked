@@ -163,6 +163,7 @@ solutions (§8), the decision log (§16), Chapter 2 (§26) and the level checker
 | | |
 |---|---|
 | v0.1.0 | Chapter 1 (15 levels), glass, soft and firm plates, bridges, split and rejoin, soft rewind and Classic mode, hints and the stuck nudge, tile guide and coach, counters and stats, the "Level complete" moment |
+| v0.3.2 | One more brick fact, and the first update delivered inside the app |
 | v0.3.1 | Updates load inside the app in seconds, with nothing to install |
 | v0.3.0 | Updates from inside the app, and livelier words all over: greetings, true brick facts, and a result card that notices how you played |
 | v0.2.0 | Chapter 2 "Coral" (12 levels, sandstone and ice), main menu and chapter maps, medals, achievements, daily puzzle, skins and themes, level editor with share codes, photo mode, full settings, the web version, and the level checker |

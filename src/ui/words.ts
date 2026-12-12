@@ -19,6 +19,7 @@ export const FACTS: readonly string[] = [
   'The city of Petra was carved straight into sandstone cliffs.',
   'A standard big gold bar weighs about 12.4 kilos. Lift with your knees.',
   'The Empire State Building has about ten million bricks in it.',
+  'Six 2×4 Lego bricks fit together in 915,103,765 ways.',
 ];
 
 /** True too, about the game itself. */

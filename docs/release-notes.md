@@ -1,3 +1,2 @@
-- Updates now load inside Bricked in a few seconds: no installer, no switches, no leaving the app.
-- If a new version ever fails to start, your old one comes back by itself.
-- Coming from an older version? Install this one by hand. The next ones arrive by themselves.
+- One more brick fact on the menu. Tap the line under the title until you find it.
+- The first update to arrive inside the app. If you can read this in Bricked, it works.
