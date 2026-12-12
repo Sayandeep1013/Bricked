@@ -1,0 +1,55 @@
+{
+  "id": "L09",
+  "name": "In Order",
+  "caption": "A plate can close a bridge too. Mind the order.",
+  "map": [
+    "......1......",
+    "......#......",
+    "S######AA#BBG",
+    "...#.........",
+    "...2........."
+  ],
+  "legend": {
+    "1": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "B",
+          "mode": "open"
+        },
+        {
+          "bridge": "A",
+          "mode": "close"
+        }
+      ]
+    },
+    "2": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "open"
+        }
+      ]
+    },
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "B": {
+      "type": "bridge",
+      "id": "B"
+    }
+  },
+  "bridges": {
+    "A": false,
+    "B": false
+  },
+  "par": 16,
+  "solution": "RRRRUDLLDURRRRRR",
+  "shortest": 1,
+  "decoys": {
+    "press the plates in the order you meet them: plate 1 shuts A again": "RRDURRUDR",
+    "skip the plates": "RRRRR"
+  }
+}

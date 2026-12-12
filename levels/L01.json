@@ -1,0 +1,15 @@
+{
+  "id": "L01",
+  "name": "First Roll",
+  "caption": "Swipe to roll. Stand it up in the hole.",
+  "map": [
+    "######.",
+    "S#####G"
+  ],
+  "par": 4,
+  "solution": "RRRR",
+  "shortest": 1,
+  "decoys": {
+    "roll off the far side": "U"
+  }
+}

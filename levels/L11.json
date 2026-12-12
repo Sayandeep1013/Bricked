@@ -1,0 +1,27 @@
+{
+  "id": "L11",
+  "name": "Halves",
+  "caption": "The split tile parts you. Halves rejoin side by side.",
+  "map": [
+    "S##%.#",
+    ".....#",
+    ".....#",
+    ".....#",
+    ".....G"
+  ],
+  "legend": {
+    "%": {
+      "type": "split",
+      "to": [
+        [5, 0],
+        [5, 3]
+      ]
+    }
+  },
+  "par": 5,
+  "solution": "RRDDD",
+  "shortest": 1,
+  "decoys": {
+    "bring the lower cube up: they rejoin too high and reach the bowl lying": "RRTUUDDD"
+  }
+}

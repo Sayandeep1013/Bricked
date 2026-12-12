@@ -1,0 +1,59 @@
+{
+  "id": "L15",
+  "name": "Keystone",
+  "map": [
+    "S#gg#ggxAA%......",
+    "##...............",
+    "##........#.....q",
+    "..........#BB####",
+    ".............#...",
+    ".............#...",
+    ".............G..."
+  ],
+  "legend": {
+    "%": {
+      "type": "split",
+      "to": [
+        [10, 2],
+        [16, 3]
+      ]
+    },
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "B": {
+      "type": "bridge",
+      "id": "B"
+    },
+    "x": {
+      "type": "firm",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "open"
+        }
+      ]
+    },
+    "q": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "B",
+          "mode": "open"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false,
+    "B": false
+  },
+  "par": 22,
+  "solution": "DRURRRRRRDTUDLLLLTRRDD",
+  "shortest": 4,
+  "decoys": {
+    "no footing change: cracks the first glass": "RR",
+    "cube walks onto the closed bridge": "DRURRRRRRDR"
+  }
+}

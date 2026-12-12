@@ -1,0 +1,30 @@
+{
+  "id": "L14",
+  "name": "Light Feet",
+  "caption": "Halves are light enough for glass. The brick isn't.",
+  "map": [
+    "S##%.....",
+    ".........",
+    ".........",
+    "..#g.g#..",
+    "...ggg...",
+    "....g....",
+    "....#....",
+    "....G...."
+  ],
+  "legend": {
+    "%": {
+      "type": "split",
+      "to": [
+        [2, 3],
+        [6, 3]
+      ]
+    }
+  },
+  "par": 13,
+  "solution": "RRRDRDDTLDLDD",
+  "shortest": 1,
+  "decoys": {
+    "rejoined, then tip up backwards onto the glass": "RRRDRDDTLDLDU"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "L05",
+  "name": "Glass",
+  "caption": "Glass holds you lying down. Not standing.",
+  "map": [
+    "S##g##gG",
+    "##......",
+    "##......"
+  ],
+  "par": 7,
+  "solution": "DRURRRR",
+  "shortest": 1,
+  "decoys": {
+    "straight on: stands on the glass": "RR"
+  }
+}

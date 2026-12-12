@@ -1,0 +1,17 @@
+{
+  "id": "L06",
+  "name": "Thin Ice",
+  "map": [
+    "S###g#..",
+    "###ggg..",
+    "..#g##g#",
+    "..#ggggG"
+  ],
+  "par": 14,
+  "solution": "RRDLDRURULDRDR",
+  "shortest": 1,
+  "decoys": {
+    "tip up onto the glass": "RRDD",
+    "stand up on the glass in the middle": "RRDLDRR"
+  }
+}

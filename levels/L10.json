@@ -1,0 +1,35 @@
+{
+  "id": "L10",
+  "name": "Glasshouse",
+  "map": [
+    "S###......",
+    "#######AAG",
+    "...ggg#...",
+    "...gx#...."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "x": {
+      "type": "firm",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "open"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false
+  },
+  "par": 15,
+  "solution": "RRDRDULULDRRRRR",
+  "shortest": 1,
+  "decoys": {
+    "stand up on the glass by the plate": "RRDD",
+    "go for the bridge before the plate": "RDRRRR"
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "id": "L13",
+  "name": "Two Hands",
+  "caption": "Each half can open the way for the other.",
+  "map": [
+    "S##%.....",
+    ".........",
+    ".........",
+    "#pAA#BBq#",
+    "....#....",
+    "....#....",
+    "....G...."
+  ],
+  "legend": {
+    "%": {
+      "type": "split",
+      "to": [
+        [0, 3],
+        [8, 3]
+      ]
+    },
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "B": {
+      "type": "bridge",
+      "id": "B"
+    },
+    "p": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "B",
+          "mode": "open"
+        }
+      ]
+    },
+    "q": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "open"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false,
+    "B": false
+  },
+  "par": 14,
+  "solution": "RRRTLLLLLTRRDD",
+  "shortest": 2,
+  "decoys": {
+    "one cube tries to cross alone": "RRRR"
+  }
+}

@@ -1,0 +1,581 @@
+:root {
+  --bg: #e3dc4e;
+  --ink: #6b5c0c;
+  /* Secondary text must stay readable outdoors on the mustard ground. */
+  --ink-soft: rgba(84, 70, 6, 0.86);
+  --ink-faint: rgba(84, 70, 6, 0.62);
+  --ink-wash: rgba(107, 92, 12, 0.08);
+  --card: rgba(247, 238, 92, 0.94);
+  --tile: rgba(247, 238, 92, 0.55);
+  --tile-solved: rgba(247, 238, 92, 0.9);
+  --halo: 247, 238, 92;
+  --accent: #d3261e;
+  --gold: #c9a227;
+  --gold-ink: #866609;
+  /* Over par: a muted terracotta, warm enough to notice, never alarming. */
+  --over: rgba(160, 84, 30, 0.78);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-back: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --font: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --safe-t: max(14px, env(safe-area-inset-top));
+  --safe-b: max(14px, env(safe-area-inset-bottom));
+  --safe-l: max(8px, env(safe-area-inset-left));
+  --safe-r: max(8px, env(safe-area-inset-right));
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+
+button { font: inherit; color: inherit; }
+
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  display: block;
+  touch-action: none;
+}
+
+#ui { position: fixed; inset: 0; pointer-events: none; }
+/* No double-tap zoom delay on anything tappable. */
+#ui button, #ui label, #ui .banner, #ui .tip { touch-action: manipulation; }
+#ui :focus:not(:focus-visible) { outline: none; }
+#ui :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* ---------- screens and transitions ---------- */
+.screen {
+  position: absolute;
+  inset: 0;
+  transition: opacity 500ms ease, transform 560ms var(--ease-out), visibility 0s linear 0s;
+}
+.screen.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 400ms ease, transform 400ms ease, visibility 0s linear 400ms;
+}
+/* Title drifts forward as it fades; the level select rises in; the HUD bars slide in from the edges. */
+.title.hidden { transform: scale(1.03); }
+.levels.hidden { transform: translateY(16px); }
+.hud .top, .hud .bottom { transition: transform 560ms var(--ease-out); }
+.hud.hidden .top { transform: translateY(-14px); }
+.hud.hidden .bottom { transform: translateY(14px); }
+
+/* ---------- buttons ---------- */
+.btn {
+  width: 48px; height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-soft);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 160ms var(--ease-out), color 160ms ease, background-color 160ms ease, opacity 300ms ease;
+}
+@media (hover: hover) { .btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.14); } }
+.btn:active { transform: scale(0.9); color: var(--ink); background: var(--ink-wash); transition-duration: 60ms; }
+.btn svg { width: 24px; height: 24px; }
+
+/* ---------- title ---------- */
+.title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--safe-t) + 14vh) 24px calc(var(--safe-b) + 10vh);
+  pointer-events: auto;
+  cursor: pointer;
+  background: linear-gradient(to bottom, rgba(227, 220, 78, 0.65), rgba(227, 220, 78, 0) 45%, rgba(217, 207, 58, 0) 70%, rgba(217, 207, 58, 0.5));
+}
+.title h1 {
+  margin: 0;
+  font-weight: 300;
+  font-size: clamp(40px, 12vw, 72px);
+  letter-spacing: 0.2em;
+  padding-left: 0.2em;
+  color: var(--ink);
+  text-align: center;
+  animation: title-settle 1400ms var(--ease-out) both;
+}
+.title .sub { margin: 12px 0 0; text-align: center; font-size: 15px; letter-spacing: 0.08em; color: var(--ink-soft); animation: rise 900ms var(--ease-out) 400ms both; }
+.title .begin { margin: 0; font-size: 14px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--ink-soft); animation: breathe 3.2s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+@keyframes title-settle { from { opacity: 0; letter-spacing: 0.34em; } to { opacity: 1; letter-spacing: 0.2em; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.82); } }
+
+/* ---------- level select ---------- */
+.levels {
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--safe-t) + 24px) max(20px, var(--safe-r)) var(--safe-b) max(20px, var(--safe-l));
+  pointer-events: auto;
+  overflow-y: auto;
+  background: rgba(227, 220, 78, 0.86);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.levels header { text-align: center; margin-bottom: 22px; }
+.levels .chapter { font-size: 13px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--ink-soft); }
+.levels h2 { margin: 6px 0 0; font-weight: 300; font-size: 34px; letter-spacing: 0.14em; }
+.progress { margin: 10px 0 0; font-size: 13px; letter-spacing: 0.08em; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.pbar { width: 128px; height: 3px; margin: 9px auto 0; border-radius: 3px; background: rgba(107, 92, 12, 0.14); overflow: hidden; }
+.pbar-fill {
+  display: block;
+  height: 100%;
+  background: var(--ink-soft);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 900ms var(--ease-out) 250ms;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: min(100%, 420px);
+  margin: 0 auto;
+}
+.tile {
+  position: relative;
+  aspect-ratio: 1 / 0.92;
+  border: 0;
+  border-radius: 20px;
+  background: var(--tile);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), background-color 200ms ease, box-shadow 200ms ease;
+}
+/* Tiles settle in, one after another, each time the level select appears. */
+.levels:not(.hidden) .tile { animation: tile-in 460ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 24ms + 80ms); }
+@keyframes tile-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
+@media (hover: hover) { .tile:not(.locked):hover { background: var(--tile-solved); } }
+.tile:active { transform: scale(0.95); background: rgba(247, 238, 92, 0.98); transition-duration: 60ms; }
+.tile .n { font-size: 30px; font-weight: 300; line-height: 1; }
+.tile .n svg { width: 22px; height: 22px; opacity: 0.45; }
+.tile .t { font-size: 12px; letter-spacing: 0.04em; color: var(--ink-soft); text-align: center; min-height: 1.2em; }
+.tile .b { font-size: 11px; color: var(--ink-faint); min-height: 1.2em; display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.tile.solved { background: var(--tile-solved); }
+.tile.at-par .b { color: var(--ink-soft); }
+.tile.current { box-shadow: inset 0 0 0 2px var(--ink-faint), 0 8px 22px rgba(120, 100, 10, 0.14); }
+.tile.locked { cursor: default; background: rgba(247, 238, 92, 0.22); }
+.tile.locked:active { transform: none; }
+.levels:not(.hidden) .tile.nope { animation: nope 380ms ease; }
+@keyframes nope { 20% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 80% { transform: translateX(-1.5px); } }
+.mk { display: inline-block; flex: none; }
+.mk.ok { width: 12px; height: 12px; color: var(--ink-soft); }
+.mk.ok svg { width: 12px; height: 12px; display: block; stroke-width: 2.2; }
+.mk.par { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 6px rgba(201, 162, 39, 0.6); }
+.new-dot {
+  position: absolute;
+  top: 10px; right: 10px;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(211, 38, 30, 0.12);
+  animation: dot 2.8s ease-in-out infinite;
+}
+@keyframes dot { 0%, 100% { box-shadow: 0 0 0 2px rgba(211, 38, 30, 0.1); } 50% { box-shadow: 0 0 0 5px rgba(211, 38, 30, 0.04); } }
+.update {
+  margin: 20px auto 0;
+  width: min(100%, 420px);
+  min-height: 56px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--card);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  cursor: pointer;
+  box-shadow: 0 6px 24px rgba(120, 100, 10, 0.14);
+  transition: transform 140ms var(--ease-out), opacity 300ms ease;
+}
+.update.hidden { display: none; }
+.update:active { transform: scale(0.97); }
+.update b { font-weight: 600; letter-spacing: 0.04em; }
+.update span { color: var(--ink-soft); }
+.update i { margin-left: auto; font-style: normal; padding: 8px 14px; border-radius: 999px; background: var(--ink); color: #f7ee5c; font-size: 14px; letter-spacing: 0.06em; }
+.levels footer { margin-top: auto; display: flex; justify-content: center; gap: 16px; padding-top: 16px; }
+
+/* ---------- in-game HUD ---------- */
+.hud .top {
+  position: absolute;
+  top: var(--safe-t);
+  left: var(--safe-l); right: var(--safe-r);
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+}
+.hud .label { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.hud .label .num { font-weight: 600; font-size: 13px; color: var(--ink-soft); letter-spacing: 0.1em; }
+.hud .label .name { font-size: 17px; letter-spacing: 0.08em; color: var(--ink); opacity: 0.8; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hud .label .moves { font-size: 12px; color: var(--ink-faint); letter-spacing: 0.06em; min-height: 1.2em; font-variant-numeric: tabular-nums; transition: color 900ms ease; }
+.moves b { display: inline-block; font-weight: 600; color: var(--ink-soft); transition: color 900ms ease; }
+.moves b.tick { animation: tick 340ms var(--ease-out); }
+@keyframes tick { from { transform: translateY(-2px) scale(1.32); } }
+.moves.over, .moves.over b { color: var(--over); }
+
+.tip {
+  position: absolute;
+  top: calc(var(--safe-t) + 74px);
+  left: 50%;
+  max-width: min(86vw, 360px);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(247, 238, 92, 0.92);
+  box-shadow: 0 6px 20px rgba(120, 100, 10, 0.12);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--ink);
+  pointer-events: none;
+  transform: translate(-50%, 10px);
+  opacity: 0;
+  transition: opacity 450ms ease, transform 520ms var(--ease-out);
+}
+/* Slides up into place; tap it to dismiss. */
+.tip.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; cursor: pointer; }
+.tip.swap { animation: tip-swap 380ms var(--ease-out); }
+@keyframes tip-swap { from { opacity: 0.35; transform: translate(-50%, 5px); } }
+
+.hud .bottom {
+  position: absolute;
+  bottom: var(--safe-b);
+  left: var(--safe-l); right: var(--safe-r);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.hud .group { display: flex; gap: 4px; }
+.hint-btn { opacity: 0; pointer-events: none; transform: scale(0.9); }
+.hint-btn.on { opacity: 1; pointer-events: auto; color: var(--ink); transform: none; background: rgba(255, 255, 255, 0.14); }
+.hint-btn.on:active { transform: scale(0.9); }
+/* A few slow breaths of light when a hint becomes available, then it rests. */
+.hint-btn.on.glow { animation: hint-glow 2.6s ease-in-out 3; }
+@keyframes hint-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 250, 205, 0); background-color: rgba(255, 255, 255, 0.14); }
+  50% { box-shadow: 0 0 22px 6px rgba(255, 250, 205, 0.6); background-color: rgba(255, 255, 255, 0.34); }
+}
+.undo-btn.disabled { opacity: 0.32; cursor: default; }
+.undo-btn.disabled:hover { background: transparent; color: var(--ink-soft); }
+.undo-btn.disabled:active { transform: none; background: transparent; }
+.undo-btn.stuck { color: var(--ink); animation: stuck 2.4s ease-in-out infinite; }
+@keyframes stuck { 0%, 100% { background: rgba(255, 255, 255, 0); } 50% { background: rgba(255, 255, 255, 0.35); } }
+
+/* ---------- level intro: a quiet title card, never blocks input ---------- */
+.intro {
+  position: absolute;
+  left: 0; right: 0;
+  top: 28%;
+  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  pointer-events: none;
+  isolation: isolate;
+  opacity: 0;
+  visibility: hidden;
+  text-shadow: 0 1px 14px rgba(var(--halo), 0.9);
+}
+.intro::before {
+  content: '';
+  position: absolute;
+  left: 50%; top: 50%;
+  width: min(440px, 120vw); height: 200px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(var(--halo), 0.6), rgba(var(--halo), 0));
+  z-index: -1;
+}
+.intro.play { visibility: visible; animation: intro 1.6s var(--ease-out) both; }
+@keyframes intro {
+  0% { opacity: 0; transform: translateY(8px); }
+  22%, 70% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+.intro-n { font-weight: 300; font-size: 54px; line-height: 1; letter-spacing: 0.04em; color: var(--ink); }
+.intro-name { font-size: 18px; letter-spacing: 0.14em; color: var(--ink); opacity: 0.85; }
+.intro-new {
+  margin-top: 6px;
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink-soft);
+}
+.intro-new::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.intro-new:empty { display: none; }
+
+/* ---------- the "Level complete" moment ---------- */
+.banner {
+  position: absolute;
+  left: 0; right: 0;
+  top: 24%;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  cursor: pointer;
+  isolation: isolate;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+/* A soft pool of light behind the words so they read over the board. */
+.banner::before {
+  content: '';
+  position: absolute;
+  left: 50%; top: 50%;
+  width: min(600px, 150vw); height: 280px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(var(--halo), 0.82), rgba(var(--halo), 0.42) 55%, rgba(var(--halo), 0));
+  z-index: -1;
+  pointer-events: none;
+}
+.banner.on { visibility: visible; opacity: 1; pointer-events: auto; animation: banner-in 720ms var(--ease-out) both; }
+.banner.on.out { pointer-events: none; animation: banner-out 520ms ease both; }
+@keyframes banner-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes banner-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-14px) scale(0.98); } }
+.banner-kicker { margin: 0; font-size: 13px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink-soft); }
+.banner-title {
+  margin: 0;
+  font-weight: 300;
+  font-size: clamp(30px, 9vw, 44px);
+  letter-spacing: 0.12em;
+  padding-left: 0.12em;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.banner.on .banner-kicker { animation: rise 640ms var(--ease-out) 140ms both; }
+.banner.on .banner-title { animation: settle 1100ms var(--ease-out) both; }
+@keyframes settle { 0% { opacity: 0; letter-spacing: 0.36em; } 45% { opacity: 1; } 100% { opacity: 1; letter-spacing: 0.12em; } }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 15px;
+  border-radius: 999px;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+}
+.badge.gold { background: rgba(201, 162, 39, 0.16); color: var(--gold-ink); box-shadow: inset 0 0 0 1.5px rgba(201, 162, 39, 0.55); }
+.badge.gold::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 10px rgba(201, 162, 39, 0.85); }
+.badge.soft { background: rgba(255, 255, 255, 0.24); color: var(--over); }
+.banner.on .badge { animation: pop 560ms var(--ease-back) 440ms both; }
+
+/* ---------- result card ---------- */
+.card {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 76px);
+  width: min(340px, calc(100vw - 32px));
+  padding: 22px 22px 18px;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: 0 12px 44px rgba(120, 100, 10, 0.2);
+  text-align: center;
+  pointer-events: none;
+  visibility: hidden;
+  transform: translate(-50%, 44px);
+  opacity: 0;
+  transition: opacity 400ms var(--ease-out), transform 400ms var(--ease-out), visibility 0s linear 400ms;
+}
+.card.shown {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+  transition: opacity 460ms var(--ease-out), transform 640ms var(--ease-out), visibility 0s;
+}
+.card.shown .stats, .card.shown .quiet, .card.shown .actions { animation: rise 520ms var(--ease-out) backwards; }
+.card.shown .stats { animation-delay: 60ms; }
+.card.shown .quiet { animation-delay: 110ms; }
+.card.shown .actions { animation-delay: 170ms; }
+.card h2 { margin: 0; font-weight: 400; font-size: 23px; letter-spacing: 0.1em; }
+.best-mark {
+  display: none;
+  width: max-content;
+  margin: 8px auto 0;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #f7ee5c;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.best-mark.on { display: block; }
+.card.shown .best-mark.on { animation: pop 520ms var(--ease-back) 300ms backwards; }
+.card .stats { margin: 6px 0 18px; color: var(--ink-soft); font-size: 14px; letter-spacing: 0.05em; white-space: pre; }
+.card .quiet { margin: -10px 0 10px; color: var(--ink-faint); font-size: 12.5px; letter-spacing: 0.05em; }
+.card .actions { display: flex; gap: 10px; justify-content: center; }
+.card button {
+  min-height: 48px;
+  padding: 12px 24px;
+  border-radius: 999px;
+  border: 0;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), background-color 160ms ease;
+}
+.card button:active { transform: scale(0.96); transition-duration: 60ms; }
+.card .primary { background: var(--ink); color: #f7ee5c; flex: 1; }
+.card .primary:active { background: #574a08; }
+.card .ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink-faint); }
+.card .ghost:active { background: var(--ink-wash); }
+.par-dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--gold); vertical-align: middle; }
+.details-toggle, .row.link {
+  border: 0; background: transparent; cursor: pointer; pointer-events: auto;
+}
+.card .details-toggle {
+  min-height: 36px;
+  margin: 0 auto 8px;
+  padding: 4px 12px;
+  display: block;
+  color: var(--ink-soft);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.details, .totals {
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 16px;
+  margin: 0 0 14px; padding: 0 6px; font-size: 13px; text-align: left;
+}
+.details:not(.hidden) { animation: rise 320ms var(--ease-out); }
+.totals { max-height: 38vh; overflow-y: auto; padding: 4px 2px 10px; }
+.details.hidden, .totals.hidden { display: none; }
+.details dt, .totals dt { color: var(--ink-soft); }
+.details dd, .totals dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- settings sheet ---------- */
+.sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(80, 68, 6, 0.2);
+  pointer-events: auto;
+  transition: opacity 320ms ease, visibility 0s;
+}
+.sheet-scrim.hidden { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 280ms ease, visibility 0s linear 280ms; }
+.sheet {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px max(20px, var(--safe-r)) calc(var(--safe-b) + 10px) max(20px, var(--safe-l));
+  border-radius: 26px 26px 0 0;
+  background: #f4eb63;
+  box-shadow: 0 -10px 40px rgba(120, 100, 10, 0.16);
+  pointer-events: auto;
+  transform: translateY(0);
+  transition: transform 420ms var(--ease-sheet), visibility 0s;
+}
+.sheet.hidden { transform: translateY(105%); visibility: hidden; pointer-events: none; transition: transform 320ms var(--ease-sheet), visibility 0s linear 320ms; }
+.grab { display: block; width: 40px; height: 4px; margin: 0 auto 2px; border-radius: 4px; background: rgba(107, 92, 12, 0.2); }
+.sheet header { display: flex; justify-content: space-between; align-items: center; }
+.sheet h2 { margin: 0; font-weight: 400; font-size: 20px; letter-spacing: 0.1em; }
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  font-size: 16px;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  border-top: 1px solid rgba(107, 92, 12, 0.12);
+  transition: background-color 160ms ease;
+}
+.row:active { background: rgba(107, 92, 12, 0.05); transition-duration: 60ms; }
+.row input { position: absolute; opacity: 0; pointer-events: none; }
+.switch {
+  width: 46px; height: 28px;
+  border-radius: 999px;
+  background: rgba(107, 92, 12, 0.22);
+  position: relative;
+  transition: background-color 200ms ease;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: #fffbe0;
+  box-shadow: 0 1px 3px rgba(80, 68, 6, 0.18);
+  transition: transform 240ms var(--ease-back);
+}
+.row input:checked + .switch { background: var(--ink); }
+.row input:checked + .switch::after { transform: translateX(18px); }
+.row input:focus-visible + .switch { outline: 2px solid var(--ink); outline-offset: 2px; }
+.row.link { width: 100%; padding: 0; font: inherit; font-size: 16px; color: inherit; text-align: left; }
+.row.link i { font-style: normal; color: var(--ink-soft); font-size: 20px; transition: transform 200ms var(--ease-out); }
+.row.link[aria-expanded='true'] i { transform: rotate(90deg); }
+.credit { margin: 14px 0 4px; text-align: center; font-size: 12px; color: var(--ink-faint); letter-spacing: 0.1em; }
+
+/* ---------- reduced motion ----------
+   Keyed on .rm (set by the Ui from reducedMotion(), which follows the OS unless the in-app setting
+   overrides it). Movement becomes a plain fade; nothing pulses or slides. */
+.rm .title h1, .rm .title .sub { animation: none; }
+.rm .title .begin { animation: none; opacity: 0.8; }
+.rm .screen.hidden, .rm .hud.hidden .top, .rm .hud.hidden .bottom { transform: none; }
+.rm .levels:not(.hidden) .tile, .rm .levels:not(.hidden) .tile.nope { animation: none; }
+.rm .btn:active, .rm .tile:active, .rm .card button:active, .rm .hint-btn.on:active { transform: none; }
+.rm .hint-btn { transform: none; }
+.rm .hint-btn.on.glow { animation: none; }
+.rm .moves b.tick { animation: none; }
+.rm .undo-btn.stuck { animation: none; background: rgba(255, 255, 255, 0.3); }
+.rm .new-dot { animation: none; }
+.rm .tip, .rm .tip.on { transform: translate(-50%, 0); }
+.rm .tip.swap { animation: none; }
+.rm .intro.play { animation: fade-hold 1.6s ease both; }
+.rm .banner.on { animation: fade-in 300ms ease both; }
+.rm .banner.on.out { animation: fade-out 300ms ease both; }
+.rm .banner.on .banner-kicker, .rm .banner.on .banner-title, .rm .banner.on .badge,
+.rm .card.shown .stats, .rm .card.shown .quiet, .rm .card.shown .actions, .rm .card.shown .best-mark.on,
+.rm .details:not(.hidden) { animation: none; }
+.rm .card, .rm .card.shown { transform: translate(-50%, 0); }
+.rm .sheet { transition: opacity 220ms ease, visibility 0s; }
+.rm .sheet.hidden { transform: none; opacity: 0; transition: opacity 200ms ease, visibility 0s linear 200ms; }
+.rm .pbar-fill, .rm .switch::after, .rm .row.link i { transition: none; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes fade-hold { 0% { opacity: 0; } 20%, 72% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Restart is a short hold: a ring fills while held. */
+[data-a="restart"] { position: relative; }
+[data-a="restart"]::after {
+  content: ''; position: absolute; inset: 4px; border-radius: 50%;
+  background: conic-gradient(var(--ink) var(--fill, 0turn), transparent 0); opacity: 0.18;
+  -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%); mask: radial-gradient(circle, transparent 62%, #000 64%);
+  pointer-events: none;
+}
+@property --fill { syntax: '<angle>'; inherits: false; initial-value: 0turn; }
+[data-a="restart"].holding::after { animation: hold-fill 400ms linear forwards; opacity: 0.55; }
+@keyframes hold-fill { to { --fill: 1turn; } }
+.hud .bottom .group { gap: 14px; }

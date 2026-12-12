@@ -1,0 +1,29 @@
+{
+  "id": "L12",
+  "name": "Rejoin",
+  "caption": "Where the halves meet decides which way you lie.",
+  "map": [
+    "S##%.......",
+    "...........",
+    "....#####..",
+    "......#....",
+    "......#....",
+    "......#....",
+    "......G...."
+  ],
+  "legend": {
+    "%": {
+      "type": "split",
+      "to": [
+        [4, 2],
+        [8, 2]
+      ]
+    }
+  },
+  "par": 13,
+  "solution": "RRRRDDDTLLDDD",
+  "shortest": 1,
+  "decoys": {
+    "walk them together on the ledge: they rejoin lying across the shaft": "RRRRTLD"
+  }
+}

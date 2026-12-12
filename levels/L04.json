@@ -1,0 +1,20 @@
+{
+  "id": "L04",
+  "name": "Narrow Way",
+  "caption": "In a narrow lane, turn corners standing up.",
+  "map": [
+    "S#######",
+    "##.....#",
+    "##.....#",
+    "##.....#",
+    ".......#",
+    ".......#",
+    ".......G"
+  ],
+  "par": 11,
+  "solution": "DRURRRRDDDD",
+  "shortest": 1,
+  "decoys": {
+    "run straight: arrives lying at the corner and tips off": "RRRRR"
+  }
+}

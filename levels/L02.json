@@ -1,0 +1,16 @@
+{
+  "id": "L02",
+  "name": "Stand Up",
+  "caption": "The hole only takes you standing up.",
+  "map": [
+    "S###G",
+    "##...",
+    "##..."
+  ],
+  "par": 5,
+  "solution": "DRURR",
+  "shortest": 1,
+  "decoys": {
+    "straight at the bowl: the only roll lays the block across the bowl and over the edge": "RRR"
+  }
+}

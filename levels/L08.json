@@ -1,0 +1,34 @@
+{
+  "id": "L08",
+  "name": "Heavy Step",
+  "caption": "Firm plates only feel you standing up.",
+  "map": [
+    "S###AAG",
+    ".###...",
+    ".##x..."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "x": {
+      "type": "firm",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "open"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false
+  },
+  "par": 10,
+  "solution": "RDDRLUURRR",
+  "shortest": 1,
+  "decoys": {
+    "lie across the heavy plate (nothing happens), then try the bridge": "RRDUR"
+  }
+}

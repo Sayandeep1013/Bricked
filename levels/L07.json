@@ -1,0 +1,34 @@
+{
+  "id": "L07",
+  "name": "First Bridge",
+  "caption": "Roll onto a plate to slide its bridge in.",
+  "map": [
+    "S##AA#G",
+    ".#o....",
+    ".##...."
+  ],
+  "legend": {
+    "A": {
+      "type": "bridge",
+      "id": "A"
+    },
+    "o": {
+      "type": "soft",
+      "links": [
+        {
+          "bridge": "A",
+          "mode": "open"
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "A": false
+  },
+  "par": 6,
+  "solution": "RDURRR",
+  "shortest": 1,
+  "decoys": {
+    "straight onto the missing bridge": "RR"
+  }
+}

@@ -1,0 +1,195 @@
+/* Tile guide overlay (src/ui/guide.ts). Uses the game's tokens from style.css (--ink, --card, --font, easing). */
+.guide {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: var(--safe-t, 14px) 16px var(--safe-b, 14px);
+  pointer-events: auto;
+  font-family: var(--font, 'Outfit', system-ui, sans-serif);
+  color: var(--ink, #6b5c0c);
+  transition: opacity 300ms ease, visibility 0s linear 0s;
+}
+.guide.hidden { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 260ms ease, visibility 0s linear 260ms; }
+.guide [hidden] { display: none !important; }
+
+.guide-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(80, 68, 6, 0.22);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+
+.guide-card {
+  position: relative;
+  width: min(360px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 14px 14px 16px;
+  border-radius: 26px;
+  background: #f4eb63;
+  box-shadow: 0 14px 48px rgba(120, 100, 10, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  touch-action: pan-y; /* horizontal swipes come to us as pointer events */
+  outline: none;
+  transform: translateY(0);
+  transition: transform 420ms var(--ease-out, ease-out);
+}
+.guide.hidden .guide-card { transform: translateY(16px); }
+.guide-card:focus-visible { box-shadow: 0 14px 48px rgba(120, 100, 10, 0.22), 0 0 0 2px var(--ink, #6b5c0c); }
+
+/* ---------- live demo ---------- */
+.guide-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 15 / 11; /* ~300 × 220 */
+  border-radius: 18px;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 40%, #ece55a, #ddd548);
+  box-shadow: inset 0 0 0 1px rgba(107, 92, 12, 0.08);
+}
+.guide-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 420ms ease;
+}
+.guide-canvas.on { opacity: 1; }
+.guide-stage-off::after {
+  content: '';
+  position: absolute;
+  inset: 30% 38%;
+  border-radius: 10px;
+  background: rgba(107, 92, 12, 0.12);
+}
+
+/* ---------- text ---------- */
+.guide-body { padding: 2px 8px 0; text-align: center; }
+.guide-badge {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--ink, #6b5c0c);
+  color: #f7ee5c;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.guide-title { margin: 0; font-weight: 400; font-size: 23px; letter-spacing: 0.08em; }
+.guide-lines { margin: 8px 0 0; }
+.guide-lines p { margin: 0 0 4px; font-size: 15px; line-height: 1.45; color: var(--ink-soft, rgba(107, 92, 12, 0.6)); }
+.guide-lines p:first-child { color: var(--ink, #6b5c0c); }
+
+.guide-chips-row { margin-top: 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.guide-chips-label { font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink-faint, rgba(107, 92, 12, 0.32)); }
+.guide-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.guide-chip {
+  min-height: 30px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(107, 92, 12, 0.09);
+  color: var(--ink, #6b5c0c);
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  line-height: 20px;
+}
+button.guide-chip { cursor: pointer; transition: background-color 160ms ease, transform 140ms var(--ease-out, ease-out); }
+button.guide-chip:hover { background: rgba(107, 92, 12, 0.16); }
+button.guide-chip:active { transform: scale(0.95); }
+
+/* text slides softly in the direction of travel */
+.guide-body.swap { animation: guide-in 360ms var(--ease-out, ease-out); }
+.guide-body.swap-r { animation: guide-in-r 360ms var(--ease-out, ease-out); }
+.guide-body.swap-l { animation: guide-in-l 360ms var(--ease-out, ease-out); }
+@keyframes guide-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes guide-in-r { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+@keyframes guide-in-l { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+
+/* ---------- controls ---------- */
+.guide-btn {
+  width: 48px; height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-soft, rgba(107, 92, 12, 0.6));
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out, ease-out), color 160ms ease, background-color 160ms ease, opacity 200ms ease;
+}
+.guide-btn:hover { color: var(--ink, #6b5c0c); background: rgba(255, 255, 255, 0.22); }
+.guide-btn:active { transform: scale(0.94); }
+.guide-btn:disabled { opacity: 0.25; cursor: default; background: transparent; }
+.guide-btn svg { width: 22px; height: 22px; }
+.guide-close {
+  position: absolute;
+  top: 18px; right: 18px;
+  z-index: 1;
+  width: 40px; height: 40px;
+  background: rgba(244, 235, 99, 0.82);
+}
+.guide-close:hover { background: rgba(244, 235, 99, 1); }
+
+.guide-nav { display: flex; align-items: center; justify-content: space-between; margin-top: -2px; }
+.guide-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 0; }
+.guide-dot {
+  width: 22px; height: 30px; /* comfortable hit area around a small dot */
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.guide-dot::after {
+  content: '';
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--ink-faint, rgba(107, 92, 12, 0.32));
+  transition: transform 220ms var(--ease-out, ease-out), background-color 220ms ease;
+}
+.guide-dot[aria-current]::after { background: var(--ink, #6b5c0c); transform: scale(1.3); }
+
+.guide-done {
+  min-height: 48px;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink, #6b5c0c);
+  color: #f7ee5c;
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out, ease-out);
+}
+.guide-done:active { transform: scale(0.97); }
+
+.guide-btn:focus-visible, .guide-dot:focus-visible, .guide-chip:focus-visible, .guide-done:focus-visible {
+  outline: 2px solid var(--ink, #6b5c0c);
+  outline-offset: 2px;
+}
+
+/* ---------- reduced motion: fades only (the demo itself still plays, just slower) ---------- */
+.guide-reduced .guide-card, .guide-reduced.hidden .guide-card { transform: none; transition: none; }
+.guide-reduced .guide-body.swap-r, .guide-reduced .guide-body.swap-l { animation-name: guide-in; }
+@media (prefers-reduced-motion: reduce) {
+  .guide-card, .guide.hidden .guide-card { transform: none; transition: none; }
+  .guide-body.swap-r, .guide-body.swap-l { animation-name: guide-in; }
+}
+
+@media (max-height: 600px) {
+  .guide-stage { aspect-ratio: 15 / 9; }
+  .guide-lines p { font-size: 14px; }
+}

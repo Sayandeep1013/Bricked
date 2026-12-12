@@ -1,0 +1,17 @@
+{
+  "id": "L03",
+  "name": "The Long Way Round",
+  "caption": "Sometimes the way in starts by stepping away.",
+  "map": [
+    "...###",
+    "...###",
+    "...###",
+    "S####G"
+  ],
+  "par": 6,
+  "solution": "RRURRD",
+  "shortest": 1,
+  "decoys": {
+    "straight along the floor: the block lies across the bowl, and the next roll tips it off the end": "RRRR"
+  }
+}
