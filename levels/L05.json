@@ -3,12 +3,12 @@
   "name": "Glass",
   "caption": "Glass holds you lying down. Not standing.",
   "map": [
-    "S##g##gG",
-    "##......",
-    "##......"
+    "S##g##G",
+    "####g##",
+    "##....."
   ],
-  "par": 7,
-  "solution": "DRURRRR",
+  "par": 6,
+  "solution": "RDRRUR",
   "shortest": 1,
   "decoys": {
     "straight on: stands on the glass": "RR"

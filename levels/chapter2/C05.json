@@ -1,0 +1,23 @@
+{
+  "id": "C05",
+  "name": "After You",
+  "caption": "One half goes first. Manners matter.",
+  "map": [
+    "S##%...",
+    ".......",
+    "#..####",
+    "##cc#..",
+    "...##..",
+    "...#...",
+    "...G..."
+  ],
+  "legend": {
+    "%": { "type": "split", "to": [[0, 2], [6, 2]] }
+  },
+  "par": 15,
+  "solution": "RRDRRRDDTLLDDLD",
+  "shortest": 1,
+  "decoys": {
+    "bring the second half over the sandstone: nothing left to go back on": "RRDRTLLLDLR"
+  }
+}

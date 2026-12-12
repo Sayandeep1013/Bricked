@@ -1,13 +1,13 @@
 // Every level: parses, its stored solution wins at exactly par, the solver agrees on par and on the
-// number of shortest solutions, and every decoy fails on its last move (GAME_PLAN §8, §11.5).
+// number of shortest solutions, and every decoy fails on its last move (GAME_PLAN §8, §11.5, §26).
 import { describe, expect, it } from 'vitest';
-import { LEVELS } from '../levels';
+import { CHAPTER2, CHAPTERS, LEVELS } from '../levels';
 import { initialState, parseLevel } from '../src/core/level';
 import { stateKey } from '../src/core/grid';
 import { solve } from '../src/core/solver';
 import { play } from '../src/core/step';
 
-describe.each(LEVELS.map((d) => [d.id, d] as const))('%s', (_id, def) => {
+describe.each(CHAPTERS.flatMap((c) => c.levels).map((d) => [d.id, d] as const))('%s', (_id, def) => {
   const L = parseLevel(def);
   const s = solve(L);
 
@@ -37,5 +37,25 @@ describe.each(LEVELS.map((d) => [d.id, d] as const))('%s', (_id, def) => {
     const r = play(L, initialState(L), moves);
     expect(r.outcome).toBe('fall');
     expect(r.at).toBe(moves.length - 1);
+  });
+});
+
+describe('chapters', () => {
+  it('are Mustard and Coral, in order', () => {
+    expect(CHAPTERS.map((c) => [c.id, c.name, c.theme])).toEqual([[1, 'Mustard', 'mustard'], [2, 'Coral', 'coral']]);
+    expect(CHAPTERS[0].levels).toBe(LEVELS);
+    expect(CHAPTERS[1].levels).toBe(CHAPTER2);
+  });
+
+  it('Coral has C01–C12; sandstone comes first, then ice, then both', () => {
+    expect(CHAPTER2.map((d) => d.id)).toEqual(Array.from({ length: 12 }, (_, i) => `C${String(i + 1).padStart(2, '0')}`));
+    const has = (ch: string) => CHAPTER2.filter((d) => d.map.join('').includes(ch)).map((d) => +d.id.slice(1));
+    expect(has('c')).toEqual([1, 2, 3, 4, 5, 11, 12]);
+    expect(has('i')).toEqual([6, 7, 8, 9, 10, 11, 12]);
+  });
+
+  it('only levels with sandstone carry its state', () => {
+    for (const d of LEVELS) expect(initialState(parseLevel(d)).gone).toBe('');
+    for (const d of CHAPTER2) expect(initialState(parseLevel(d)).gone.length).toBe([...d.map.join('')].filter((ch) => ch === 'c').length);
   });
 });

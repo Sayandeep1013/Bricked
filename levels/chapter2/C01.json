@@ -1,0 +1,23 @@
+{
+  "id": "C01",
+  "name": "Sandcastle",
+  "caption": "Sandstone crumbles behind you. Find another way back.",
+  "map": [
+    "S###AAG",
+    ".cc#...",
+    ".o##...",
+    ".###..."
+  ],
+  "legend": {
+    "A": { "type": "bridge", "id": "A" },
+    "o": { "type": "soft", "links": [{ "bridge": "A", "mode": "open" }] }
+  },
+  "bridges": { "A": false },
+  "par": 9,
+  "solution": "RDDDRUURR",
+  "shortest": 1,
+  "decoys": {
+    "back the way you came: the sandstone has gone": "RDDU",
+    "skip the plate: no bridge": "RRR"
+  }
+}

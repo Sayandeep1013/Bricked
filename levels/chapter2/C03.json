@@ -1,0 +1,25 @@
+{
+  "id": "C03",
+  "name": "No Way Back",
+  "caption": "Look twice, roll once.",
+  "map": [
+    "Scc...",
+    ".cccc.",
+    ".####.",
+    ".x###.",
+    "....A.",
+    "....G."
+  ],
+  "legend": {
+    "A": { "type": "bridge", "id": "A" },
+    "x": { "type": "firm", "links": [{ "bridge": "A", "mode": "open" }] }
+  },
+  "bridges": { "A": false },
+  "par": 15,
+  "solution": "RDDDRURDLLRURDD",
+  "shortest": 1,
+  "decoys": {
+    "back over the top for the plate: the sandstone has gone": "RDDDRUL",
+    "down to the bowl before the plate: no bridge": "RDDDRURDD"
+  }
+}

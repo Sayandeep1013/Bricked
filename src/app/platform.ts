@@ -1,40 +1,17 @@
-// Native bridges (Capacitor) with web fallbacks: storage, haptics, status bar, back button.
+// Native bridges (Capacitor) with web fallbacks: haptics, sharing, status bar, back button.
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
-import { Preferences } from '@capacitor/preferences';
+import { Share, type ShareOptions } from '@capacitor/share';
 import { StatusBar } from '@capacitor/status-bar';
-import { type Counters, emptyCounters } from '../core/counters';
 
 export const isNative = Capacitor.isNativePlatform();
 
-/** classic = restart the level on a fall instead of the soft rewind (GAME_PLAN §4.7). */
-export interface Settings { sound: boolean; music: boolean; haptics: boolean; reduceMotion: boolean | null; classic: boolean }
-/** solved: best moves per level; stats: lifetime counters per level; totals: all levels (GAME_PLAN §5). */
-export interface Progress { solved: Record<string, number>; stats: Record<string, Counters>; totals: Counters }
-
-const DEFAULT_SETTINGS: Settings = { sound: true, music: true, haptics: true, reduceMotion: null, classic: false };
-
-async function load<T>(key: string, fallback: T): Promise<T> {
-  try {
-    const { value } = await Preferences.get({ key });
-    return value ? { ...fallback, ...JSON.parse(value) } : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-async function save(key: string, value: unknown) {
-  try { await Preferences.set({ key, value: JSON.stringify(value) }); } catch { /* storage unavailable */ }
-}
-
-export const loadSettings = () => load<Settings>('bricked.settings', DEFAULT_SETTINGS);
-export const saveSettings = (s: Settings) => save('bricked.settings', s);
-export const loadProgress = () => load<Progress>('bricked.progress', { solved: {}, stats: {}, totals: emptyCounters() });
-export const saveProgress = (p: Progress) => save('bricked.progress', p);
-
+export type HapticLevel = 'off' | 'gentle' | 'strong';
 let hapticsOn = true;
-export const setHaptics = (on: boolean) => { hapticsOn = on; };
+let strong = false;
+export const setHaptics = (level: HapticLevel) => { hapticsOn = level !== 'off'; strong = level === 'strong'; };
 
 export type HapticKind = 'tick' | 'light' | 'medium' | 'heavy' | 'success' | 'warning';
 
@@ -48,10 +25,11 @@ const WEB_PATTERN: Record<HapticKind, number | number[]> = {
   warning: [14, 50, 10],
 };
 
-const IMPACT: Partial<Record<HapticKind, ImpactStyle>> = {
-  light: ImpactStyle.Light,
-  medium: ImpactStyle.Medium,
-  heavy: ImpactStyle.Heavy,
+/** The impact for each kind: [gentle, strong]. */
+const IMPACT: Partial<Record<HapticKind, readonly [ImpactStyle, ImpactStyle]>> = {
+  light: [ImpactStyle.Light, ImpactStyle.Medium],
+  medium: [ImpactStyle.Medium, ImpactStyle.Heavy],
+  heavy: [ImpactStyle.Heavy, ImpactStyle.Heavy],
 };
 
 // Both native plugins ignore selectionChanged() unless a selection session is open, so a bare
@@ -70,13 +48,16 @@ export function haptic(kind: HapticKind = 'light') {
   if (!hapticsOn) return;
   if (isNative) {
     let p: Promise<void>;
-    if (kind === 'tick') p = nativeTick();
+    if (kind === 'tick') p = strong ? Haptics.impact({ style: ImpactStyle.Light }) : nativeTick();
     else if (kind === 'success') p = Haptics.notification({ type: NotificationType.Success });
     else if (kind === 'warning') p = Haptics.notification({ type: NotificationType.Warning });
-    else p = Haptics.impact({ style: IMPACT[kind] ?? ImpactStyle.Light });
+    else p = Haptics.impact({ style: IMPACT[kind]?.[strong ? 1 : 0] ?? ImpactStyle.Light });
     void p.catch(() => {});
   } else {
-    try { navigator.vibrate?.(WEB_PATTERN[kind]); } catch { /* unsupported */ }
+    const w = WEB_PATTERN[kind];
+    // Only the pulses grow (even places in a pattern); the gaps between them stay.
+    const p = strong ? [w].flat().map((ms, i) => (i % 2 ? ms : ms * 2)) : w;
+    try { navigator.vibrate?.(p); } catch { /* unsupported */ }
   }
 }
 
@@ -87,6 +68,34 @@ export function hapticSelectionStart() {
 export function hapticSelectionEnd() {
   selecting = false;
   if (hapticsOn && isNative) void Haptics.selectionEnd().catch(() => {});
+}
+
+// Android's WebView has no navigator.share and ignores downloads, so the app shares natively.
+export type Shared = 'shared' | 'cancelled' | 'failed';
+
+async function nativeShare(opts: ShareOptions): Promise<Shared> {
+  try { await Share.share(opts); return 'shared'; } catch (e) {
+    return /cancel/i.test(e instanceof Error ? e.message : String(e)) ? 'cancelled' : 'failed';
+  }
+}
+
+/** Where the web version lives: links shared from inside the app point there. */
+export const WEB_URL = 'https://sayandeep1013.github.io/Bricked/';
+
+export const shareTextNative = (text: string) => nativeShare({ text });
+
+/** The share sheet needs a real file: write one to the app's cache, which Android clears by itself. */
+export async function sharePictureNative(blob: Blob, name: string): Promise<Shared> {
+  try {
+    const data = await new Promise<string>((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(',')[1]);
+      r.onerror = () => rej(r.error);
+      r.readAsDataURL(blob);
+    });
+    const { uri } = await Filesystem.writeFile({ path: name, data, directory: Directory.Cache });
+    return await nativeShare({ files: [uri] });
+  } catch { return 'failed'; }
 }
 
 export async function setupNative(onBack: () => boolean, onPause: () => void, onResume: () => void) {

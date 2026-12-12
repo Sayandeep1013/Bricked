@@ -8,9 +8,10 @@ A calm isometric puzzle for your phone. A red brick tips end over end across flo
 when it drops *standing* into the square hole. Lie it across glass, press plates to raise bridges, split it in two
 and bring the halves back together. Falls are a soft rewind, never a game over.
 
-**Android: the apk will be on [Releases](https://github.com/Sayandeep1013/Bricked/releases) (built by GitHub Actions).**
+**[Play it in your browser](https://sayandeep1013.github.io/Bricked/)** · Android APKs are built by
+[GitHub Actions](https://github.com/Sayandeep1013/Bricked/actions/workflows/android.yml)
 
-![Thin Ice](docs/screenshots/03-thin-ice.jpg)
+<img src="docs/screenshots/04-high-tide.jpg" width="360" alt="High Tide, the last level of Chapter 2: sandstone, ice, a split tile, a plate and a bridge">
 
 </div>
 
@@ -18,13 +19,17 @@ and bring the halves back together. Falls are a soft rewind, never a game over.
 
 ## Screenshots
 
-| Title | Chapter 1 | In Order |
+| Menu | Chapter map | Solved |
 |---|---|---|
-| ![Title screen](docs/screenshots/01-title.jpg) | ![Level select](docs/screenshots/02-levels.jpg) | ![Two plates, two bridges, and the order matters](docs/screenshots/04-in-order.jpg) |
+| ![Main menu](docs/screenshots/01-menu.jpg) | ![The Coral chapter map with medals under each level](docs/screenshots/02-map.jpg) | ![Result card with three medals](docs/screenshots/07-level-complete.jpg) |
 
-| Two Hands | Tile guide | Solved |
+| Thin Ice | Two Hands | Night theme |
 |---|---|---|
-| ![The brick split into two cubes, each opening the other's bridge](docs/screenshots/05-two-hands.jpg) | ![The tile guide: a live demo with the rule written below](docs/screenshots/06-tile-guide.jpg) | ![Level complete banner](docs/screenshots/07-level-complete.jpg) |
+| ![The brick lying across glass](docs/screenshots/03-thin-ice.jpg) | ![The brick split into two cubes](docs/screenshots/05-two-hands.jpg) | ![Keystone in the Night theme](docs/screenshots/11-night.jpg) |
+
+| Tile guide | Level editor | Wardrobe | Settings |
+|---|---|---|---|
+| ![The tile guide: a live demo with the rule written below](docs/screenshots/06-tile-guide.jpg) | ![The level editor saying the level is solvable, with its par](docs/screenshots/10-editor.jpg) | ![The brick dressed as toast](docs/screenshots/09-wardrobe.jpg) | ![Settings](docs/screenshots/08-settings.jpg) |
 
 ## How it plays
 
@@ -54,46 +59,63 @@ and bring the halves back together. Falls are a soft rewind, never a game over.
   | Firm plate | Square and raised. Fires only when the brick lands standing on it. |
   | Bridge | A slot that holds only while its beam is risen. Plates open, close or toggle it, and a glyph on each plate matches its bridge. |
   | Split tile | Stand on it and the brick parts into two cubes that glide to their markers. Move one cube at a time; when they end side by side they rejoin into a lying brick. |
+  | Sandstone | Holds you once. Roll off it and it crumbles away. |
+  | Ice | With nothing but ice under it, the brick keeps sliding until any part of it reaches another tile. |
 
-- **Fifteen levels in Chapter 1, "Mustard"**, each teaching or twisting one idea:
+- **Twenty-seven levels in two chapters**, each teaching or twisting one idea. Coral opens after ten Mustard levels.
 
-  | | Level | Idea | Par |
-  |---|---|---|---|
-  | 1 | First Roll | swipe to roll | 4 |
-  | 2 | Stand Up | arrive standing; shift your footing | 5 |
-  | 3 | The Long Way Round | leave the goal line to come back right | 6 |
-  | 4 | Narrow Way | you can only turn a corner standing | 11 |
-  | 5 | Glass | glass holds you lying, not standing | 7 |
-  | 6 | Thin Ice | thread floor islands through glass | 14 |
-  | 7 | First Bridge | a plate slides a bridge in | 6 |
-  | 8 | Heavy Step | firm plates need your full weight | 10 |
-  | 9 | In Order | plates can close bridges too | 16 |
-  | 10 | Glasshouse | stand on a plate inside glass | 15 |
-  | 11 | Halves | the split | 5 |
-  | 12 | Rejoin | where and how the halves meet | 13 |
-  | 13 | Two Hands | each half opens the other's way | 14 |
-  | 14 | Light Feet | cubes can cross glass | 13 |
-  | 15 | Keystone | everything | 22 |
+  | | Mustard | Par | | Coral | Par |
+  |---|---|---|---|---|---|
+  | 1 | First Roll | 4 | 1 | Sandcastle | 9 |
+  | 2 | Stand Up | 5 | 2 | Once Around | 12 |
+  | 3 | The Long Way Round | 6 | 3 | No Way Back | 15 |
+  | 4 | Narrow Way | 11 | 4 | Low Tide | 16 |
+  | 5 | Glass | 6 | 5 | After You | 15 |
+  | 6 | Thin Ice | 10 | 6 | Slide | 8 |
+  | 7 | First Bridge | 6 | 7 | Slippery Edge | 15 |
+  | 8 | Heavy Step | 10 | 8 | Frosted Glass | 15 |
+  | 9 | In Order | 16 | 9 | Icy Ledges | 18 |
+  | 10 | Glasshouse | 15 | 10 | Long Glide | 17 |
+  | 11 | Halves | 8 | 11 | Meltwater | 18 |
+  | 12 | Rejoin | 13 | 12 | High Tide | 20 |
+  | 13 | Two Hands | 14 | | | |
+  | 14 | Light Feet | 13 | | | |
+  | 15 | Keystone | 26 | | | |
 
 - **Every level is proven fair.** A breadth-first solver checks each one: the stored solution wins at exactly par,
   the number of shortest solutions matches the design, and every documented wrong turn fails the way it should.
   Hints and the stuck nudge (the undo button breathes when no solution is left) come from the same solver.
+- **And every level passes a checker** of 24 rules: the physics is re-checked by separately written code, nothing on the board is
+  idle, random play rarely wins, mistakes teach instead of trapping you, and each chapter gets harder without sudden jumps.
 - **Explained, not lectured.** A tile guide with live looping demos and the rule written below, a "New tile" card the first
   time a level introduces one, and short coach hints on the first levels.
 - **Everything is counted.** Moves against par, plus rolls, falls, cracks, plate presses, bridge moves, splits, rejoins,
   undos, hints and time, per attempt and for life. The result card shows the short version; "Details" shows the rest.
 - **Soft by design.** Procedural shader textures (stone tiles, clay brick, frosted glass, wooden beams, a brass rim), soft warm
   shadows and depth haze; a soft thock on every landing, a ringing goal, and a generative ambient pad.
-- **Settings:** sound effects, music, vibration, reduce motion, Classic restart-on-fall, the tile guide and lifetime stats.
+- **Reasons to come back.** Three medals per level (solved, at par, flawless), 20 achievements, and a daily puzzle with a streak
+  and a line to share. Close the game mid-level and Continue puts you back on the same move.
+- **Help in steps.** A hint shows the next move, and "Watch best route" plays a shortest solution. Hold undo to rewind.
+- **Dress the brick.** Nine skins to earn, each with its own sound, and four themes: Mustard, Coral, Mint and Night.
+- **Make your own levels.** The editor tells you as you build whether the level can be solved, its par and how many shortest
+  routes it has. Share it as a short code or a link.
+- **Photo mode.** Turn the board, zoom, pick a filter, save the picture.
+- **Settings:** separate volumes, musical moves, vibration strength, theme, reduced motion, larger text, high contrast, swipe or
+  an on-screen pad, swipe sensitivity, left-handed layout, hints, Classic restart-on-fall, and progress export and import.
 
 ## Download (Android)
 
-1. Get `bricked-<version>.apk` from the latest [Release](https://github.com/Sayandeep1013/Bricked/releases) on your phone.
+1. Get the APK: from [Releases](https://github.com/Sayandeep1013/Bricked/releases) once there is one, or the `bricked-apk`
+   artifact of the latest [Android run](https://github.com/Sayandeep1013/Bricked/actions/workflows/android.yml) (needs a GitHub login).
 2. Open it. Android asks once to allow installs from your browser or file manager; allow it, then install.
 3. Play in portrait. Swipe to roll, tap a cube to switch.
 
-Progress, stats and settings stay on the phone. The APK is built and signed by GitHub Actions from this repository.
+Progress, stats and settings stay on the phone. The APK is built by GitHub Actions from this repository.
 Nothing native is built locally.
+
+**Updates happen inside the app.** When a new version is out, Bricked tells you on the main menu (or tap Settings › About ›
+Check now), downloads the new files, checks that they are signed with its own key, and reloads. No switches, no installer, and your progress
+stays. Versions before 0.3.1 can't do this yet, so install this one by hand. A rare bigger change may need a new APK.
 
 ## Building from source
 
@@ -103,6 +125,7 @@ Node 22.
 npm install
 npm run dev          # play in the browser at http://localhost:5173 (also on your LAN, so you can open it on your phone)
 npm test             # roll table, every body × tile rule, the edge cases, every level at par, every decoy
+npm run check:levels # the level checker: physics, solvability, quality and difficulty rules for every level
 npm run solve        # print each level's shortest solution
 npm run build        # production web build in dist/
 ```
@@ -120,30 +143,36 @@ applied it and counted exactly once.
 
 ```
 src/core/      the rules, pure TypeScript: grid and map parsing, one move in the defined event order (step.ts),
-               counters, level validation, BFS solver (par, shortest-solution count, dead states, hints)
+               counters, BFS solver (par, shortest-solution count, dead states, hints), level checker (quality.ts),
+               medals, achievements, daily puzzle generator, share codes
 src/render/    orthographic iso camera, three-tone shading, procedural textures, brick, glass, plates, bridges, effects
 src/anim/      frame-rate-independent damping, tweens and springs
 src/audio/     Web Audio synthesis: thocks, chimes, the goal ring, generative ambient pad
 src/app/       level controller (input, swipe diagonals, ghost, undo, hints), platform bridges (haptics, storage)
-src/ui/        title, level select, HUD, settings sheet, result card, tile guide, coach
-levels/        one JSON file per level, with its par, solution and decoys
+src/ui/        menu, chapter map, HUD, pause, settings, stats, achievements, wardrobe, level editor, photo mode, tile guide, coach
+levels/        one JSON file per level, with its par, solution and decoys (Coral in levels/chapter2/)
+tools/         the level checker's command line, the icon maker
 tests/         rule truth tables and edge cases, every level solved at par
 ```
 
-The design lives in [`GAME_PLAN.md`](GAME_PLAN.md): the rules (§4), every interaction (§4.6), all 15 levels with their
-solutions (§8), and the decision log (§16).
+The design lives in [`GAME_PLAN.md`](GAME_PLAN.md): the rules (§4), every interaction (§4.6), Chapter 1's 15 levels with their
+solutions (§8), the decision log (§16), Chapter 2 (§26) and the level checker (§29).
 
 ## Status
 
 | | |
 |---|---|
 | v0.1.0 | Chapter 1 (15 levels), glass, soft and firm plates, bridges, split and rejoin, soft rewind and Classic mode, hints and the stuck nudge, tile guide and coach, counters and stats, the "Level complete" moment |
-| Next | Android APK from CI, then Chapter 2 with a new palette and one new tile, chosen after playtests |
+| v0.3.2 | One more brick fact, and the first update delivered inside the app |
+| v0.3.1 | Updates load inside the app in seconds, with nothing to install |
+| v0.3.0 | Updates from inside the app, and livelier words all over: greetings, true brick facts, and a result card that notices how you played |
+| v0.2.0 | Chapter 2 "Coral" (12 levels, sandstone and ice), main menu and chapter maps, medals, achievements, daily puzzle, skins and themes, level editor with share codes, photo mode, full settings, the web version, and the level checker |
+| Next | Playtest feedback on both chapters |
 
 ## Credits
 
 - Everything (geometry, shaders, textures, sound, music) is generated in code in this repository. No image or audio assets.
 - Font: [Outfit](https://fonts.google.com/specimen/Outfit) by Rodrigo Fuenzalida (SIL Open Font License 1.1), bundled for offline play.
 - Rendering: [three.js](https://threejs.org) (MIT). App shell: [Capacitor](https://capacitorjs.com) (MIT).
-- Gameplay from the classic rolling-block puzzle genre; the tile set, rules and all 15 levels are original designs.
+- Gameplay from the classic rolling-block puzzle genre; the tile set, rules and all 27 levels are original designs.
 - Look, feel and structure from [Seamline](https://github.com/Sayandeep1013/Seamline), its sister game.

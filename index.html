@@ -4,8 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#E3DC4E" />
+    <meta name="description" content="Bricked is a calm isometric puzzle: roll the brick over glass, bridges and plates, and stand it on the goal. Plays offline." />
+    <meta name="apple-mobile-web-app-title" content="Bricked" />
     <title>Bricked</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23E3DC4E'/%3E%3Crect x='12' y='6' width='8' height='20' rx='2' fill='%23D3261E'/%3E%3C/svg%3E" />
+    <!-- Root paths: Vite rewrites them to relative ones (base './') in the build. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+    <link rel="apple-touch-icon" href="/icons/icon-180.png" />
   </head>
   <body>
     <canvas id="stage" aria-label="Bricked puzzle"></canvas>

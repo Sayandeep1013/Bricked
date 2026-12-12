@@ -5,7 +5,7 @@
 // bevel glint (lit whenever they face up, whichever way the brick lies), and the face AO and rim
 // are kept neutral; the shader's world-space contact shading grounds the brick.
 import * as THREE from 'three';
-import { BRICK_L, BRICK_W } from './shapes';
+import { BRICK_L, BRICK_W, mergeShapes } from './shapes';
 
 export type Side = 'px' | 'nx' | 'py' | 'ny' | 'pz' | 'nz';
 const POS: readonly Side[] = ['px', 'py', 'pz'];
@@ -105,14 +105,46 @@ export function roundedBox(w: number, h: number, d: number, o: RoundOpts = {}): 
   return g;
 }
 
+/** How a skin shapes the piece. Every shape stays inside the brick's own box, so the pivots, the
+ *  falls and the goal's opening fit every skin. */
+export interface PieceShape {
+  /** Edge radius and bevel segments (1 segment reads as a flat chamfer). */
+  r?: number;
+  seg?: number;
+  /** A wrap around the middle at full width; the rest of the body is slimmer by `inset` per side. */
+  band?: { height: number; inset: number };
+}
+
 /** The whole brick: one 1×1×2 piece, long axis on local Y. */
-export const brickGeometry = () => roundedBox(BRICK_W, BRICK_L, BRICK_W);
+export function brickGeometry(s: PieceShape = {}) {
+  const { r, seg, band } = s;
+  if (!band) return roundedBox(BRICK_W, BRICK_L, BRICK_W, { r, seg });
+  const w = BRICK_W - 2 * band.inset;
+  return mergeShapes([
+    roundedBox(w, BRICK_L, w, { r, seg }),
+    roundedBox(BRICK_W, band.height, BRICK_W, { r: band.inset * 1.6, seg: 2 }),
+  ]);
+}
+
+const OPEN: RoundOpts = { flat: ['ny'], only: ['px', 'nx', 'py', 'pz', 'nz'] };
 
 /** A half (cube) without its split face. The split face is at local -Y and its rim is square. */
-export const halfGeometry = () => roundedBox(BRICK_W, BRICK_W, BRICK_W, { flat: ['ny'], only: ['px', 'nx', 'py', 'pz', 'nz'] });
+export function halfGeometry(s: PieceShape = {}) {
+  const { r, seg, band } = s;
+  if (!band) return roundedBox(BRICK_W, BRICK_W, BRICK_W, { ...OPEN, r, seg });
+  const w = BRICK_W - 2 * band.inset;
+  // The half's share of the wrap. Two cubes are a hair shorter than the brick, hence the gap term.
+  const h = band.height / 2 - (BRICK_L / 2 - BRICK_W);
+  const wrap = roundedBox(BRICK_W, h, BRICK_W, { ...OPEN, r: band.inset * 1.6, seg: 2 });
+  wrap.translate(0, (h - BRICK_W) / 2, 0);
+  return mergeShapes([roundedBox(w, BRICK_W, w, { ...OPEN, r, seg }), wrap]);
+}
 
 /** Just the split face of a half, to wear its own lighter, rougher material. */
-export const splitFaceGeometry = () => roundedBox(BRICK_W, BRICK_W, BRICK_W, { flat: ['ny'], only: ['ny'] });
+export function splitFaceGeometry(s: PieceShape = {}) {
+  const r = s.band ? s.band.inset * 1.6 : s.r;
+  return roundedBox(BRICK_W, BRICK_W, BRICK_W, { flat: ['ny'], only: ['ny'], r, seg: s.band ? 2 : s.seg });
+}
 
 /** A plain rounded cube (the ghost of a cube). */
 export const cubeGeometry = () => roundedBox(BRICK_W, BRICK_W, BRICK_W);

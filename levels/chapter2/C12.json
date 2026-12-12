@@ -1,0 +1,27 @@
+{
+  "id": "C12",
+  "name": "High Tide",
+  "caption": "The last of Coral. The tide can wait.",
+  "map": [
+    "S###ii%...",
+    "cc........",
+    "cc.#...#.#",
+    "...###c###",
+    "...i..##..",
+    "...i..A...",
+    "...q..G..."
+  ],
+  "legend": {
+    "%": { "type": "split", "to": [[3, 2], [9, 2]] },
+    "A": { "type": "bridge", "id": "A" },
+    "q": { "type": "soft", "links": [{ "bridge": "A", "mode": "open" }] }
+  },
+  "bridges": { "A": false },
+  "par": 20,
+  "solution": "DRURRDDURRRDDTDLLDLD",
+  "shortest": 1,
+  "decoys": {
+    "straight onto the ice: you stop lying across the split tile, then tip off": "RRRR",
+    "take the first half right over the sandstone: you join on the wrong side of the gap": "DRURRDDURRRRTDLL"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "C04",
+  "name": "Low Tide",
+  "caption": "The sand won’t be there when you turn around.",
+  "map": [
+    "Sccc#..",
+    "#.cc###",
+    "##c####",
+    ".#c##..",
+    "...###G"
+  ],
+  "par": 16,
+  "solution": "RRDRDLURRULDLDRR",
+  "shortest": 1,
+  "decoys": {
+    "turn back on the top row: it crumbled on the way out": "RRDRUL"
+  }
+}

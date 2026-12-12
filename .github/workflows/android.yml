@@ -29,6 +29,14 @@ jobs:
       - uses: android-actions/setup-android@v4
       - uses: gradle/actions/setup-gradle@v6
 
+      # Installed apps compare their own version with the release tag, so the two must agree.
+      - name: Check the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      # An app only accepts updates signed with its own key.
+      - name: A release needs the signing key
+        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_KEY != 'true'
+        run: exit 1
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
@@ -53,7 +61,7 @@ jobs:
           BRICKED_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew :app:testReleaseUnitTest assembleRelease --no-daemon
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then ./gradlew bundleRelease --no-daemon; fi
           cp app/build/outputs/apk/release/app-release.apk ../app.apk
 
@@ -80,6 +88,44 @@ jobs:
             grep -qi "SHA-256 digest: $WANT" certs.txt && echo "Signed with the Bricked release key."
           fi
 
+      # Play Protect blocks apps from outside the Play Store that can install packages (GAME_PLAN §30).
+      - name: No install permissions
+        run: |
+          AAPT=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}" -path '*build-tools*' -name aapt2 -type f | sort -V | tail -1)
+          "$AAPT" dump permissions app.apk | tee perms.txt
+          grep -q 'android.permission.INTERNET' perms.txt
+          ! grep -E 'INSTALL_PACKAGES|UPDATE_PACKAGES|DELETE_PACKAGES' perms.txt
+
+      # What installed apps download to update themselves: the same web files as in the APK, signed with
+      # the release key over "bricked-web, native level, version, SHA-256" (see WebBundle.java).
+      - name: Build the signed update bundle
+        if: env.HAS_KEY == 'true'
+        env:
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          LEVEL=$(sed -n 's/^export const NATIVE_LEVEL = \([0-9]*\);.*/\1/p' src/core/release.ts)
+          grep -q "NATIVE_LEVEL = $LEVEL;" android/app/src/main/java/com/sayandeep/bricked/UpdaterPlugin.java
+          WEB=bricked-web$LEVEL-v$VERSION.zip
+          (cd android/app/src/main/assets/public && test -f index.html && zip -qr -X "$GITHUB_WORKSPACE/$WEB" .)
+          statement() { printf 'bricked-web\n%s\n%s\n%s\n' "$LEVEL" "$VERSION" "$(sha256sum "$WEB" | cut -d' ' -f1)"; }
+          openssl pkcs12 -in "$BRICKED_KEYSTORE" -nocerts -nodes -passin env:PASS -out "$RUNNER_TEMP/key.pem"
+          openssl pkcs12 -in "$BRICKED_KEYSTORE" -clcerts -nokeys -passin env:PASS | openssl x509 -pubkey -noout > "$RUNNER_TEMP/pub.pem"
+          statement | openssl dgst -sha256 -sign "$RUNNER_TEMP/key.pem" -out "$WEB.sig"
+          rm "$RUNNER_TEMP/key.pem"
+          statement | openssl dgst -sha256 -verify "$RUNNER_TEMP/pub.pem" -signature "$WEB.sig"
+          ls -l "$WEB" "$WEB.sig"
+          echo "WEB=$WEB" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v7
+        if: env.HAS_KEY == 'true'
+        with:
+          name: bricked-web
+          path: |
+            ${{ env.WEB }}
+            ${{ env.WEB }}.sig
+          retention-days: 30
+
       - name: Name the APK
         run: |
           NAME=bricked-${GITHUB_REF_NAME//\//-}.apk
@@ -99,13 +145,13 @@ jobs:
           path: android/app/build/outputs/bundle/release/*.aab
           retention-days: 90
 
-      # A version tag publishes a GitHub Release with the APK attached.
+      # A version tag publishes a GitHub Release with the APK and the update bundle attached.
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -f docs/release-notes.md ]; then NOTES=(--notes-file docs/release-notes.md); else NOTES=(--generate-notes); fi
-          gh release create "$GITHUB_REF_NAME" "$APK" \
+          gh release create "$GITHUB_REF_NAME" "$APK" "$WEB" "$WEB.sig" \
             --title "Bricked $GITHUB_REF_NAME" \
             "${NOTES[@]}"

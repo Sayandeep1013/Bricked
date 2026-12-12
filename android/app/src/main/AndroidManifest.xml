@@ -33,4 +33,5 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Nothing that installs packages belongs here: in-app updates only swap web files (GAME_PLAN §30). -->
 </manifest>

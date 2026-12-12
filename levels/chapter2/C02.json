@@ -1,0 +1,18 @@
+{
+  "id": "C02",
+  "name": "Once Around",
+  "caption": "Sandstone lets you cross only once.",
+  "map": [
+    "S##cc.",
+    "#.####",
+    "#.##.#",
+    "####.#",
+    ".....G"
+  ],
+  "par": 12,
+  "solution": "DDRRULURDRDD",
+  "shortest": 1,
+  "decoys": {
+    "over the sandstone first, then back for a better footing: it has gone": "RRDLUR"
+  }
+}

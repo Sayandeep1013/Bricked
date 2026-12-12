@@ -1,47 +1,40 @@
-// DOM overlay for a portrait phone (from Seamline): title, level select, HUD, result card with every
-// counter (GAME_PLAN §5.3), settings (incl. Classic restart-on-fall) and Stats. Polish pass: the
-// "Level complete" moment, level intro card, guide entry points and calm micro-interactions.
+// DOM overlay for a portrait phone (from Seamline): title, in-game HUD, level intro, tips, the "Level
+// complete" banner and the result card (GAME_PLAN §5.3, §18, §21, §22). Menus, the chapter map and the
+// settings live in their own files; this one also holds the small kit they share: icons and `Overlay`.
+import './panels.css';
 import { reducedMotion } from '../anim/motion';
-import type { Settings } from '../app/platform';
 import { sound } from '../audio/sound';
 import { COUNTER_KEYS, COUNTER_LABELS, type Counters, formatTime } from '../core/counters';
 
-const svg = (d: string) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const svg = (d: string, width = 1.7) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
-const icon = {
+export const icon = {
   back: svg('<path d="m15 5-7 7 7 7"/>'),
   undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
   restart: svg('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>'),
   hint: svg('<path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'),
-  settings: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+  settings: svg('<path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/>'),
   lock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
-  close: svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
   help: svg('<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7"/><path d="M12 17.2h.01"/>'),
-  check: svg('<path d="m5 12.5 4.2 4L19 7"/>'),
+  more: svg('<path d="M5.5 12h.01"/><path d="M12 12h.01"/><path d="M18.5 12h.01"/>', 3),
+  play: svg('<path d="M8 5.5v13l10.5-6.5z"/>'),
+  photo: svg('<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.5-2.5h5L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.4"/>'),
+  leave: svg('<path d="M10 4H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 20h4"/><path d="M10 12h10"/><path d="m16.5 8.5 3.5 3.5-3.5 3.5"/>'),
+  share: svg('<path d="M12 15V4"/><path d="m8 7.5 4-3.5 4 3.5"/><path d="M6 12v6.5A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5V12"/>'),
+  // The three medals (GAME_PLAN §22): a tick, a pennant and a spark.
+  solved: svg('<path d="m6 12.6 4 3.9L18 8"/>', 2.2),
+  par: svg('<path d="M8 20V4.5"/><path d="M8 5.2c3-1.6 5 1.4 9-.2v7c-4 1.6-6-1.4-9 .2"/>', 2),
+  flawless: svg('<path d="M12 4c.7 4.6 2.6 7.3 8 8-5.4.7-7.3 3.4-8 8-.7-4.6-2.6-7.3-8-8 5.4-.7 7.3-3.4 8-8z"/>', 2),
 };
 
-/** `newTile` (optional): the name of a tile this level introduces, e.g. "Glass" — shows a small dot. */
-export interface LevelTile { id: string; name: string; par: number; best: number | null; unlocked: boolean; newTile?: string }
-
-export interface UiHandlers {
-  onBegin(): void;
-  onPick(index: number): void;
-  onBack(): void;
-  onUndo(): void;
-  onRestart(): void;
-  onHint(): void;
-  onNext(): void;
-  onReplay(): void;
-  onSettings(s: Settings): void;
-  /** Open the tile guide (from the level select, the HUD or Settings). */
-  onGuide(): void;
-}
-
-const fmt = (k: (typeof COUNTER_KEYS)[number], v: number) => (k === 'time' ? formatTime(v) : String(v));
+export type Medal = 'solved' | 'par' | 'flawless';
+export const MEDALS: readonly { id: Medal; name: string }[] = [
+  { id: 'solved', name: 'Solved' }, { id: 'par', name: 'At par' }, { id: 'flawless', name: 'Flawless' },
+];
 
 const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ENTITIES[c] ?? c);
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ENTITIES[c] ?? c);
 
 /** Restart a CSS animation that is keyed on a class (remove, force a reflow, add). */
 const replay = (el: HTMLElement, cls: string) => {
@@ -50,49 +43,197 @@ const replay = (el: HTMLElement, cls: string) => {
   el.classList.add(cls);
 };
 
-const RESTART_HOLD_MS = 400;
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), textarea, summary, [tabindex="0"]';
+
+/**
+ * Anything that covers the game: shows and hides, owns the keyboard while it is on top (nothing
+ * reaches the game's window-level key listener), traps Tab, and gives focus back afterwards.
+ * Panels mark their buttons with `data-p`, never `data-a`, which belongs to the HUD.
+ */
+export class Overlay {
+  private static stack: Overlay[] = [];
+  private static listening = false;
+  readonly el: HTMLElement;
+  private returnFocus: HTMLElement | null = null;
+
+  constructor(
+    root: HTMLElement, cls: string, label: string, html: string,
+    private onDismiss: () => void, private onKey?: (e: KeyboardEvent) => void,
+  ) {
+    const el = document.createElement('section');
+    el.className = `pn ${cls} hidden`;
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', label);
+    el.tabIndex = -1;
+    el.inert = true;
+    el.innerHTML = html;
+    el.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button')) sound.tap(); });
+    root.append(el);
+    this.el = el;
+    if (!Overlay.listening) {
+      Overlay.listening = true;
+      window.addEventListener('keydown', (e) => Overlay.stack[Overlay.stack.length - 1]?.key(e), true);
+    }
+  }
+
+  /** Dismiss the topmost panel, as Escape would (the Android back button). False if none is open. */
+  static closeTop(): boolean {
+    const top = Overlay.stack[Overlay.stack.length - 1];
+    top?.onDismiss();
+    return !!top;
+  }
+
+  static get anyOpen() { return Overlay.stack.length > 0; }
+
+  get visible() { return Overlay.stack.includes(this); }
+
+  q<T extends HTMLElement = HTMLElement>(sel: string) { return this.el.querySelector(sel) as T; }
+
+  show(focus: HTMLElement = this.el) {
+    this.syncMotion();
+    if (this.visible) return;
+    const at = document.activeElement;
+    // Only a keyboard player wants focus back: after a tap, a focused HUD button would eat Tab in play.
+    this.returnFocus = at instanceof HTMLElement && at !== document.body && at.matches(':focus-visible') ? at : null;
+    Overlay.stack.push(this);
+    this.el.inert = false;
+    this.el.classList.remove('hidden');
+    sound.open();
+    // Focus once visible: a visibility transition blocks focus on the same frame.
+    requestAnimationFrame(() => { if (this.visible) focus.focus({ preventScroll: true }); });
+  }
+
+  hide() {
+    if (!this.visible) return;
+    Overlay.stack = Overlay.stack.filter((o) => o !== this);
+    if (this.el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    this.el.inert = true;
+    this.el.classList.add('hidden');
+    this.returnFocus?.focus({ preventScroll: true });
+    this.returnFocus = null;
+  }
+
+  /** The in-app setting can override the OS, so CSS keys reduced motion on a class. */
+  syncMotion() { this.el.classList.toggle('pn-rm', reducedMotion()); }
+
+  private key(e: KeyboardEvent) {
+    e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat) this.onDismiss(); }
+    else if (e.key === 'Tab') this.trap(e);
+    else this.onKey?.(e);
+  }
+
+  private trap(e: KeyboardEvent) {
+    // A radio group is one Tab stop: its checked button.
+    const items = [...this.el.querySelectorAll<HTMLElement>(FOCUSABLE)]
+      .filter((n) => n.getClientRects().length > 0 && !n.matches('input[type=radio]:not(:checked)'));
+    if (!items.length) { e.preventDefault(); return; }
+    const first = items[0], last = items[items.length - 1];
+    const at = document.activeElement;
+    const outside = !this.el.contains(at) || at === this.el;
+    if (e.shiftKey && (at === first || outside)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (at === last || outside)) { e.preventDefault(); first.focus(); }
+  }
+}
+
+/** Header and scrolling body of a full-screen panel. */
+export const pageHtml = (title: string, body: string) => `
+  <header class="pn-head">
+    <button class="pn-icon" data-p="close" aria-label="Back">${icon.back}</button>
+    <h2>${title}</h2><i></i>
+  </header>
+  <div class="pn-body">${body}</div>`;
+
+export interface UiHandlers {
+  onBegin(): void;
+  onBack(): void;
+  /** The ⋯ button, or Escape during play. */
+  onPause(): void;
+  onUndo(): void;
+  /** Undo was held: open the rewind scrubber. */
+  onScrubStart(): void;
+  /** The switch chip: make the other cube active. */
+  onSwitch(): void;
+  onRestart(): void;
+  onHint(): void;
+  onNext(): void;
+  onReplay(): void;
+  /** "Watch best route" on the result card (already hidden here; `reshowResult()` brings it back). */
+  onWatch(): void;
+  onShare(text: string): void;
+  /** Open the tile guide. */
+  onGuide(): void;
+}
+
+export interface ResultExtra {
+  medals: Record<Medal, boolean>;
+  /** Earned for the first time by this solve: these stamp in. */
+  newMedals: Medal[];
+  /** Text for the Share button; no button without it. */
+  share?: string;
+  streak?: number;
+  /** This is the chapter's last level and another chapter follows. */
+  lastInChapter?: boolean;
+  /** How it went, in a few friendly words (words.ts). */
+  title?: string;
+  note?: string;
+  /** Overrides the main button's wording (the daily and custom levels have no next level). */
+  nextLabel?: string;
+}
+
+export type HintTier = 1 | 2 | 3 | 'undo';
+const TIER_TEXT: Record<HintTier, string> = { 1: 'Nudge', 2: 'Next move', 3: 'Watch it solved', undo: 'Undo first' };
+
+const fmt = (k: (typeof COUNTER_KEYS)[number], v: number) => (k === 'time' ? formatTime(v) : String(v));
+
+const HOLD_MS = 400;
+const STAMP_FIRST_MS = 380;
+const STAMP_GAP_MS = 260;
+
+/** One small isometric cube of the switch chip; CSS lights the active one. */
+const cube = (x: number, i: 0 | 1) => `<g class="cube c${i}" transform="translate(${x} 0)">
+  <path class="t" d="M12 3 21 8 12 13 3 8z"/><path class="l" d="M3 8 12 13V23L3 18z"/><path class="r" d="M21 8 12 13V23L21 18z"/></g>`;
+
+type Screen = 'title' | 'hud';
+const SCREENS: readonly Screen[] = ['title', 'hud'];
 
 export class Ui {
   private el: Record<string, HTMLElement> = {};
   private tipTimer = 0;
   private resultTimer = 0;
   private bannerTimer = 0;
-  private settings: Settings;
+  private stampTimers: number[] = [];
   private par = 0;
-  private levelIndex = 0;
+  /** What the HUD calls this level: "7", or a word for the daily and custom levels. */
+  private levelLabel = '';
   private levelName = '';
   private moves = -1;
+  private showMoves = true;
+  private showPar = true;
   private hintOn = false;
   private canUndo = true;
   /** Once main drives undo state explicitly, stop deriving it from the move count. */
   private undoDriven = false;
+  private shareText = '';
+  private newMedals: Medal[] = [];
 
-  constructor(private root: HTMLElement, settings: Settings, h: UiHandlers) {
-    this.settings = { ...settings };
-    root.innerHTML = `
+  constructor(private root: HTMLElement, h: UiHandlers) {
+    // First in the root, so menus and panels always paint over it whatever order main builds them in.
+    root.insertAdjacentHTML('afterbegin', `
       <section class="screen title" data-s="title">
         <div class="title-text"><h1>BRICKED</h1><p class="sub">tip it, roll it, stand it home</p></div>
         <p class="begin">tap to begin</p>
       </section>
 
-      <section class="screen levels hidden" data-s="levels" aria-label="Choose a level">
-        <header>
-          <span class="chapter">Chapter 1</span><h2>Mustard</h2>
-          <p class="progress"></p>
-          <div class="pbar" aria-hidden="true"><i class="pbar-fill"></i></div>
-        </header>
-        <div class="grid"></div>
-        <footer>
-          <button class="btn" data-a="guide" aria-label="How tiles work">${icon.help}</button>
-          <button class="btn" data-a="settings" aria-label="Settings">${icon.settings}</button>
-        </footer>
-      </section>
-
       <section class="screen hud hidden" data-s="hud">
         <div class="top">
-          <button class="btn" data-a="back" aria-label="Levels">${icon.back}</button>
+          <button class="btn" data-a="back" aria-label="Leave the level">${icon.back}</button>
           <div class="label"><b class="num"></b><span class="name"></span><small class="moves" aria-live="off"></small></div>
-          <button class="btn" data-a="guide" aria-label="How tiles work">${icon.help}</button>
+          <div class="top-right">
+            <button class="btn" data-a="guide" aria-label="How tiles work">${icon.help}</button>
+            <button class="btn" data-a="pause" aria-label="Pause">${icon.more}</button>
+          </div>
         </div>
         <div class="tip" data-a="tip" role="status" aria-live="polite"></div>
         <div class="intro" aria-hidden="true">
@@ -100,21 +241,34 @@ export class Ui {
         </div>
         <div class="bottom">
           <div class="group">
-            <button class="btn undo-btn" data-a="undo" aria-label="Undo">${icon.undo}</button>
+            <button class="btn undo-btn" data-a="undo" aria-label="Undo. Hold to rewind">${icon.undo}</button>
             <button class="btn" data-a="restart" aria-label="Restart">${icon.restart}</button>
           </div>
-          <button class="btn hint-btn" data-a="hint" aria-label="Hint">${icon.hint}</button>
+          <button class="switch-chip" data-a="switch" aria-label="Switch cube" inert>
+            <svg viewBox="0 0 52 26" aria-hidden="true">${cube(0, 0)}${cube(28, 1)}</svg>
+          </button>
+          <div class="hint-wrap">
+            <span class="hint-tier" role="status" aria-live="polite"></span>
+            <button class="btn hint-btn" data-a="hint" aria-label="Hint">${icon.hint}</button>
+          </div>
         </div>
         <div class="banner" data-a="skip-banner" role="status" aria-live="polite">
           <p class="banner-kicker"></p>
           <h2 class="banner-title"></h2>
           <span class="badge"></span>
         </div>
-        <div class="card" role="dialog" aria-live="polite">
+        <div class="card" role="dialog" aria-live="polite" aria-label="Result">
           <h2 class="card-title">Solved</h2>
+          <p class="card-note" hidden></p>
           <span class="best-mark">New best</span>
+          <div class="card-medals" role="img" hidden></div>
           <div class="stats"></div>
           <div class="quiet"></div>
+          <div class="card-streak" hidden></div>
+          <div class="card-links">
+            <button data-a="watch">${icon.play}Watch best route</button>
+            <button data-a="share" hidden>${icon.share}Share</button>
+          </div>
           <button class="details-toggle" data-a="details" aria-expanded="false">Details</button>
           <dl class="details hidden"></dl>
           <div class="actions">
@@ -122,31 +276,19 @@ export class Ui {
             <button class="primary" data-a="next">Next</button>
           </div>
         </div>
-      </section>
-
-      <div class="sheet-scrim hidden" data-a="close-settings"></div>
-      <section class="sheet hidden" aria-label="Settings" role="dialog">
-        <i class="grab" aria-hidden="true"></i>
-        <header><h2>Settings</h2><button class="btn" data-a="close-settings" aria-label="Close">${icon.close}</button></header>
-        ${this.toggle('sound', 'Sound effects')}
-        ${this.toggle('music', 'Music')}
-        ${this.toggle('haptics', 'Vibration')}
-        ${this.toggle('reduceMotion', 'Reduce motion')}
-        ${this.toggle('classic', 'Classic: restart on fall')}
-        <button class="row link" data-a="guide-settings"><span>How tiles work</span><i>›</i></button>
-        <button class="row link" data-a="stats" aria-expanded="false"><span>Stats</span><i>›</i></button>
-        <dl class="totals hidden"></dl>
-        <p class="credit">Bricked v${__APP_VERSION__} · made with calm</p>
-      </section>`;
-    for (const k of ['title', 'levels', 'hud']) this.el[k] = root.querySelector(`[data-s="${k}"]`)!;
+      </section>`);
+    for (const k of SCREENS) this.el[k] = root.querySelector(`[data-s="${k}"]`)!;
+    const hud = this.el.hud;
     for (const c of [
-      'grid', 'tip', 'card', 'stats', 'quiet', 'details', 'totals', 'num', 'name', 'moves', 'hint-btn', 'undo-btn', 'sheet',
-      'sheet-scrim', 'card-title', 'progress', 'pbar-fill', 'intro', 'intro-n', 'intro-name', 'intro-new', 'banner',
-      'banner-kicker', 'banner-title', 'badge', 'best-mark', 'details-toggle',
+      'tip', 'card', 'stats', 'quiet', 'details', 'num', 'name', 'moves', 'hint-btn', 'undo-btn', 'hint-tier', 'switch-chip',
+      'card-title', 'intro', 'intro-n', 'intro-name', 'intro-new', 'banner', 'banner-kicker', 'banner-title', 'badge',
+      'card-note', 'best-mark', 'details-toggle', 'card-medals', 'card-streak',
     ]) {
-      this.el[c] = root.querySelector(`.${c}`)!;
+      this.el[c] = hud.querySelector(`.${c}`)!;
     }
-    this.syncToggles();
+    this.el.next = hud.querySelector('[data-a="next"]')!;
+    this.el.share = hud.querySelector('[data-a="share"]')!;
+    root.dataset.screen = 'title';
     this.syncMotion();
     matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => this.syncMotion());
 
@@ -161,153 +303,132 @@ export class Ui {
     document.addEventListener('keydown', beginKey);
 
     // Restart can't be undone and sits next to Undo, so it needs a short hold (GAME_PLAN §6.1).
-    const restartBtn = root.querySelector<HTMLElement>('[data-a="restart"]')!;
-    let holdTimer = 0;
-    const endHold = (fired: boolean) => {
-      clearTimeout(holdTimer); holdTimer = 0;
-      restartBtn.classList.remove('holding');
-      if (!fired) this.tip('Hold to restart', 2.5);
-    };
-    restartBtn.addEventListener('pointerdown', () => {
-      restartBtn.classList.add('holding');
-      holdTimer = window.setTimeout(() => {
-        holdTimer = -1;
-        restartBtn.classList.remove('holding');
-        sound.tap();
-        this.hideResult();
-        h.onRestart();
-      }, RESTART_HOLD_MS);
-    });
-    const release = () => { if (holdTimer > 0) endHold(false); else if (holdTimer === -1) holdTimer = 0; };
-    restartBtn.addEventListener('pointerup', release);
-    restartBtn.addEventListener('pointerleave', () => { if (holdTimer > 0) { clearTimeout(holdTimer); holdTimer = 0; restartBtn.classList.remove('holding'); } });
+    this.hold(hud.querySelector<HTMLElement>('[data-a="restart"]')!, () => true, () => {
+      sound.tap();
+      this.hideResult();
+      h.onRestart();
+    }, () => this.tip('Hold to restart', 2.5));
+    // A held Undo opens the scrubber; the click that follows the release must not also undo.
+    const undoWasHeld = this.hold(this.el['undo-btn'], () => this.canUndo, () => h.onScrubStart());
+
     root.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
+      // Other screens live in the same root and handle their own buttons.
+      if (!hud.contains(t)) return;
       const a = t.closest<HTMLElement>('[data-a]')?.dataset.a;
-      const tile = t.closest<HTMLElement>('[data-i]');
-      if (tile) {
-        if (tile.classList.contains('locked')) {
-          sound.refuse();
-          replay(tile, 'nope');
-        } else {
-          sound.tap();
-          h.onPick(Number(tile.dataset.i));
-        }
-        return;
-      }
+      const byPointer = (e as MouseEvent).detail !== 0;
       // A pointer click on restart is handled by the hold above; only the keyboard clicks it outright.
-      if (a === 'restart' && (e as MouseEvent).detail !== 0) return;
-      if (a && a !== 'tip' && !(a === 'undo' && !this.canUndo)) sound.tap();
+      if (a === 'restart' && byPointer) return;
+      if (a === 'undo' && (!this.canUndo || (byPointer && undoWasHeld()))) return;
+      if (a && a !== 'tip' && a !== 'skip-banner') sound.tap();
       switch (a) {
         case 'back': h.onBack(); break;
-        case 'undo': if (this.canUndo) h.onUndo(); break;
+        case 'pause': h.onPause(); break;
+        case 'undo': h.onUndo(); break;
+        case 'switch': h.onSwitch(); break;
         case 'restart': this.hideResult(); h.onRestart(); break;
         case 'hint': h.onHint(); break;
         case 'next': this.hideResult(); h.onNext(); break;
         case 'replay': this.hideResult(); h.onReplay(); break;
-        case 'details': this.expand(this.el.details, this.el['details-toggle']); break;
-        case 'stats': this.expand(this.el.totals, t.closest<HTMLElement>('[data-a]')!); break;
-        case 'settings': this.openSettings(true); break;
-        case 'close-settings': this.openSettings(false); break;
+        case 'watch': this.hideResult(); h.onWatch(); break;
+        case 'share': h.onShare(this.shareText); break;
+        case 'details': {
+          const open = this.el.details.classList.toggle('hidden') === false;
+          this.el['details-toggle'].setAttribute('aria-expanded', String(open));
+          break;
+        }
         case 'guide': h.onGuide(); break;
-        case 'guide-settings': this.openSettings(false); h.onGuide(); break;
         case 'skip-banner': this.revealCard(); break;
         case 'tip': this.tip(null); break;
       }
     });
-    root.querySelectorAll<HTMLInputElement>('input[type=checkbox]').forEach((box) =>
-      box.addEventListener('change', () => {
-        const k = box.name as keyof Settings;
-        (this.settings as unknown as Record<string, boolean | null>)[k] = box.checked;
-        sound.tap();
-        h.onSettings({ ...this.settings });
-        // main applies the reduce-motion override inside onSettings; mirror it in the CSS.
-        this.syncMotion();
-      }));
+    // An open panel or the guide stops Escape before it gets here.
     document.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape') return;
-      if (this.settingsOpen) { e.preventDefault(); this.openSettings(false); }
-      else if (this.screen === 'hud' && !this.el.card.classList.contains('shown')) { e.preventDefault(); h.onBack(); }
+      if (e.key === 'Escape' && !e.repeat && this.screen === 'hud' && !this.resultUp) { e.preventDefault(); h.onPause(); }
     });
   }
 
-  private toggle(name: keyof Settings, label: string) {
-    return `<label class="row"><span>${label}</span><input type="checkbox" name="${name}" role="switch"><i class="switch"></i></label>`;
-  }
-
-  private syncToggles() {
-    this.root.querySelectorAll<HTMLInputElement>('input[type=checkbox]').forEach((box) => {
-      const v = this.settings[box.name as keyof Settings];
-      box.checked = box.name === 'reduceMotion' ? v === true || (v === null && matchMedia('(prefers-reduced-motion: reduce)').matches) : Boolean(v);
+  /** A press-and-hold button. Returns a check for "the press that just ended was a hold". */
+  private hold(b: HTMLElement, ready: () => boolean, fire: () => void, short?: () => void) {
+    let timer = 0, held = false;
+    const end = () => { clearTimeout(timer); timer = 0; b.classList.remove('holding'); };
+    b.addEventListener('pointerdown', (e) => {
+      end();
+      held = false;
+      if (e.button !== 0 || !ready()) return;
+      b.classList.add('holding');
+      timer = window.setTimeout(() => { end(); held = true; fire(); }, HOLD_MS);
     });
+    b.addEventListener('pointerup', () => { if (timer) { end(); short?.(); } });
+    b.addEventListener('pointerleave', end);
+    b.addEventListener('pointercancel', end);
+    // A long press must not open the WebView's context menu.
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    return () => held;
   }
 
-  /** The in-app setting can override the OS, so CSS keys reduced motion on a class, not the media query. */
-  private syncMotion() {
+  /** Call after `setReducedMotion()`: CSS keys reduced motion on a class, not the media query. */
+  syncMotion() {
     this.root.classList.toggle('rm', reducedMotion());
   }
 
-  private expand(list: HTMLElement, toggle: HTMLElement) {
-    const open = list.classList.toggle('hidden') === false;
-    toggle.setAttribute('aria-expanded', String(open));
+  /** 'none' hides both, while the menu or the chapter map is up. */
+  show(screen: Screen | 'none') {
+    for (const k of SCREENS) this.el[k].classList.toggle('hidden', k !== screen);
+    this.root.dataset.screen = screen; // the on-screen pad shows only over the HUD
   }
 
-  show(screen: 'title' | 'levels' | 'hud') {
-    for (const k of ['title', 'levels', 'hud']) this.el[k].classList.toggle('hidden', k !== screen);
+  get screen(): Screen | 'none' {
+    return SCREENS.find((k) => !this.el[k].classList.contains('hidden')) ?? 'none';
   }
 
-  get screen() {
-    return (['title', 'levels', 'hud'] as const).find((k) => !this.el[k].classList.contains('hidden'))!;
+  /** True from the win banner until the result is dismissed. */
+  get resultUp() { return this.root.dataset.result !== undefined; }
+
+  setPrefs(p: { showMoves: boolean; showPar: boolean; leftHanded: boolean }) {
+    this.showMoves = p.showMoves;
+    this.showPar = p.showPar;
+    this.el.hud.classList.toggle('left-handed', p.leftHanded);
+    this.renderMoves();
   }
 
-  renderLevels(tiles: LevelTile[], current: number) {
-    const solved = tiles.filter((t) => t.best !== null).length;
-    const atPar = tiles.filter((t) => t.best !== null && t.best <= t.par).length;
-    this.el.progress.textContent = `${solved} / ${tiles.length} solved · ${atPar} at par`;
-    this.el['pbar-fill'].style.transform = `scaleX(${tiles.length ? solved / tiles.length : 0})`;
-
-    this.el.grid.innerHTML = tiles.map((t, i) => {
-      const done = t.best !== null;
-      const par = done && t.best! <= t.par;
-      const cls = ['tile', t.unlocked ? '' : 'locked', done ? 'solved' : '', par ? 'at-par' : '', i === current ? 'current' : '']
-        .filter(Boolean).join(' ');
-      const label = `Level ${i + 1}, ${t.name}${t.unlocked ? '' : ', locked'}${done ? `, best ${t.best} of par ${t.par}` : ''}` +
-        `${par ? ', at par' : ''}${t.newTile && t.unlocked ? `, new tile: ${t.newTile}` : ''}`;
-      const mark = par ? '<i class="mk par" aria-hidden="true"></i>' : done ? `<i class="mk ok" aria-hidden="true">${icon.check}</i>` : '';
-      const fresh = t.newTile && t.unlocked && !done ? `<i class="new-dot" title="New: ${esc(t.newTile)}" aria-hidden="true"></i>` : '';
-      return `
-      <button class="${cls}" style="--i:${i}" data-i="${i}" ${t.unlocked ? '' : 'aria-disabled="true"'} aria-label="${esc(label)}"
-        ${i === current ? 'aria-current="true"' : ''}>
-        ${fresh}
-        <span class="n">${t.unlocked ? i + 1 : icon.lock}</span>
-        <span class="t">${t.unlocked ? esc(t.name) : ''}</span>
-        <span class="b">${done ? `${t.best} / ${t.par}` : ''}${mark}</span>
-      </button>`;
-    }).join('');
-  }
-
-  setLevel(index: number, name: string, par: number) {
+  /** `index` is 0-based; pass a word instead for levels outside a chapter ("Daily", "My level"). */
+  setLevel(index: number | string, name: string, par: number) {
     this.par = par;
-    this.levelIndex = index;
+    this.levelLabel = typeof index === 'number' ? String(index + 1) : index;
     this.levelName = name;
-    this.el.num.textContent = String(index + 1);
+    this.el.num.textContent = this.levelLabel;
     this.el.name.textContent = name;
     this.moves = -1;
     this.setMoves(0);
     this.setHint(false);
     this.setStuck(false);
+    this.setSplit(null);
     this.tip(null);
     this.hideResult();
   }
 
   setMoves(moves: number) {
-    const el = this.el.moves;
-    el.innerHTML = moves ? `moves <b>${moves}</b> · par ${this.par}` : `par ${this.par}`;
-    el.classList.toggle('over', moves > this.par);
-    // A small tick on the number whenever it changes (including an undo).
-    if (moves && moves !== this.moves) replay(el.querySelector('b')!, 'tick');
+    const changed = moves !== this.moves;
     this.moves = moves;
+    this.renderMoves();
+    if (changed) {
+      this.setHintTier(null); // the label was about the position the player has just left
+      // A small tick on the number whenever it changes (including an undo).
+      const b = this.el.moves.querySelector('b');
+      if (b) replay(b, 'tick');
+    }
     if (!this.undoDriven) this.applyUndo(moves > 0);
+  }
+
+  private renderMoves() {
+    const moves = Math.max(0, this.moves);
+    const bits: string[] = [];
+    if (this.showMoves && moves) bits.push(`moves <b>${moves}</b>`);
+    if (this.showPar) bits.push(`par ${this.par}`);
+    this.el.moves.innerHTML = bits.join(' · ');
+    // With par hidden, the colour must not give it away.
+    this.el.moves.classList.toggle('over', this.showPar && moves > this.par);
   }
 
   setHint(on: boolean) {
@@ -315,8 +436,27 @@ export class Ui {
     b.classList.toggle('on', on);
     // Glow softly only at the moment a hint becomes available.
     if (on && !this.hintOn) replay(b, 'glow');
-    if (!on) b.classList.remove('glow');
+    if (!on) { b.classList.remove('glow'); this.setHintTier(null); }
     this.hintOn = on;
+  }
+
+  /** Name the help just given (what `game.hintTier()` returned). Clears itself on the next move. */
+  setHintTier(t: HintTier | null) {
+    const el = this.el['hint-tier'];
+    el.classList.toggle('on', t !== null);
+    if (t === null) return; // keep the words while it fades
+    const pips = t === 'undo' ? '' : `<i aria-hidden="true">${[1, 2, 3].map((n) => `<s class="${n <= t ? 'lit' : ''}"></s>`).join('')}</i>`;
+    el.innerHTML = `${TIER_TEXT[t]}${pips}`;
+  }
+
+  /** The switch chip: which cube is active, or null while the brick is whole. */
+  setSplit(active: 0 | 1 | null) {
+    const b = this.el['switch-chip'];
+    b.classList.toggle('on', active !== null);
+    b.inert = active === null;
+    if (active === null) return;
+    b.dataset.act = String(active);
+    b.setAttribute('aria-label', `Switch cube. The ${active === 0 ? 'first' : 'second'} one is active`);
   }
 
   /** The stuck nudge (GAME_PLAN §6.4): the undo button breathes. */
@@ -348,9 +488,9 @@ export class Ui {
     this.tipTimer = window.setTimeout(() => el.classList.remove('on'), seconds * 1000);
   }
 
-  /** A quiet title card as a level starts. `index` is 0-based like setLevel; `isNew` names a new tile. */
-  levelIntro(index: number, name: string, isNew?: string) {
-    this.el['intro-n'].textContent = String(index + 1);
+  /** A quiet title card as a level starts. `index` as in setLevel; `isNew` names a new tile. */
+  levelIntro(index: number | string, name: string, isNew?: string) {
+    this.el['intro-n'].textContent = typeof index === 'number' ? String(index + 1) : index;
     this.el['intro-name'].textContent = name;
     this.el['intro-new'].textContent = isNew ? `New: ${isNew}` : '';
     replay(this.el.intro, 'play');
@@ -358,37 +498,73 @@ export class Ui {
 
   /**
    * The "Level complete" moment: a calm banner with the level and a par badge, then the result card
-   * rises about 1.1 s later (tap the banner to skip). `prevBest` is the best before this solve.
+   * rises about 1.1 s later (tap the banner to skip) and new medals stamp in, with their sounds.
+   * `last`: this solve completed the chapter. `prevBest` is the best before this solve.
    */
-  showResult(moves: number, par: number, c: Counters, last: boolean, prevBest?: number | null) {
-    clearTimeout(this.resultTimer);
-    clearTimeout(this.bannerTimer);
+  showResult(moves: number, par: number, c: Counters, last: boolean, prevBest?: number | null, extra?: ResultExtra) {
+    this.clearTimers();
     const atPar = moves <= par;
+    this.root.dataset.result = '';
 
-    this.el['banner-kicker'].textContent = `${this.levelIndex + 1} · ${this.levelName}`;
+    this.el['banner-kicker'].textContent = [this.levelLabel, this.levelName].filter(Boolean).join(' · ');
     this.el['banner-title'].textContent = last ? 'Chapter complete' : 'Level complete';
     const badge = this.el.badge;
     badge.className = `badge ${atPar ? 'gold' : 'soft'}`;
     badge.textContent = atPar ? 'At par' : `${moves - par} over par`;
 
-    this.el['card-title'].textContent = last ? 'Chapter complete' : 'Solved';
+    this.el['card-title'].textContent = last ? 'Chapter complete' : extra?.title ?? 'Solved';
+    this.el['card-note'].hidden = !extra?.note;
+    this.el['card-note'].textContent = extra?.note ?? '';
     this.el['best-mark'].classList.toggle('on', typeof prevBest === 'number' && moves < prevBest);
     this.el.stats.innerHTML = `${moves} ${moves === 1 ? 'move' : 'moves'} · par ${par}${atPar ? ' <i class="par-dot" title="at par"></i>' : ''}`;
     this.el.quiet.textContent = `falls ${c.falls} · undos ${c.undos} · hints ${c.hints} · ${formatTime(c.time)}`;
-    this.el.details.innerHTML = COUNTER_KEYS.map((k) => `<dt>${COUNTER_LABELS[k]}</dt><dd>${fmt(k, c[k])}</dd>`).join('');
+    this.el.details.innerHTML = COUNTER_KEYS.map((k) => `<dt>${COUNTER_LABELS[k]}</dt><dd>${fmt(k, c[k] ?? 0)}</dd>`).join('');
     this.el.details.classList.add('hidden');
     this.el['details-toggle'].setAttribute('aria-expanded', 'false');
-    (this.root.querySelector('[data-a="next"]') as HTMLElement).textContent = last ? 'Levels' : 'Next';
+    this.el.next.textContent = extra?.nextLabel ?? (extra?.lastInChapter ? 'Next chapter' : last ? 'Chapters' : 'Next');
+
+    this.renderMedals(extra);
+    const streak = extra?.streak ?? 0;
+    this.el['card-streak'].hidden = !streak;
+    this.el['card-streak'].textContent = streak === 1 ? 'Day one of a new streak' : streak === 7 ? 'A whole week in a row' : `${streak} days in a row`;
+    this.shareText = extra?.share ?? '';
+    this.el.share.hidden = !this.shareText;
 
     this.el.intro.classList.remove('play');
     this.tip(null);
     this.el.card.classList.remove('shown');
+    this.el.card.scrollTop = 0;
     const b = this.el.banner;
     b.classList.remove('out');
     replay(b, 'on');
     this.resultTimer = window.setTimeout(() => this.revealCard(), reducedMotion() ? 700 : 1100);
     this.setHint(false);
     this.setStuck(false);
+    this.setSplit(null);
+  }
+
+  private renderMedals(extra?: ResultExtra) {
+    const row = this.el['card-medals'];
+    row.hidden = !extra;
+    this.newMedals = extra ? MEDALS.map((m) => m.id).filter((id) => extra.medals[id] && extra.newMedals.includes(id)) : [];
+    if (!extra) return;
+    row.innerHTML = MEDALS.map(({ id, name }) => {
+      const state = this.newMedals.includes(id) ? 'waiting' : extra.medals[id] ? 'earned' : '';
+      return `<span class="pn-medal ${id} ${state}"><i>${icon[id]}</i><small>${name}</small></span>`;
+    }).join('');
+    const got = MEDALS.filter((m) => extra.medals[m.id]).map((m) => m.name);
+    row.setAttribute('aria-label', `Medals: ${got.join(', ') || 'none yet'}`);
+  }
+
+  /** New medals land one after another, each with its own note. */
+  private stampMedals() {
+    this.newMedals.forEach((id, i) => {
+      this.stampTimers.push(window.setTimeout(() => {
+        this.el['card-medals'].querySelector(`.${id}`)?.classList.replace('waiting', 'stamp');
+        sound.medal(MEDALS.findIndex((m) => m.id === id) as 0 | 1 | 2);
+      }, STAMP_FIRST_MS + i * STAMP_GAP_MS));
+    });
+    this.newMedals = [];
   }
 
   /** Banner out, card up. Also the tap-to-skip path. */
@@ -397,36 +573,43 @@ export class Ui {
     const b = this.el.banner;
     if (!b.classList.contains('on') || b.classList.contains('out')) return;
     b.classList.add('out');
-    this.el.card.classList.add('shown');
     this.bannerTimer = window.setTimeout(() => b.classList.remove('on', 'out'), 600);
+    this.raiseCard();
+  }
+
+  private raiseCard() {
+    this.el.card.classList.add('shown');
+    this.stampMedals();
     // Move focus to the primary action for keyboard players, without scrolling anything.
-    (this.root.querySelector('[data-a="next"]') as HTMLElement).focus({ preventScroll: true });
+    this.el.next.focus({ preventScroll: true });
+  }
+
+  /** Bring the last result card back as it was (after "Watch best route"). */
+  reshowResult() {
+    this.clearTimers();
+    // A card dismissed mid-stamp comes back with its medals simply earned.
+    this.el['card-medals'].querySelectorAll('.waiting, .stamp').forEach((m) => {
+      m.classList.remove('waiting', 'stamp');
+      m.classList.add('earned');
+    });
+    this.newMedals = [];
+    this.root.dataset.result = '';
+    this.raiseCard();
+  }
+
+  private clearTimers() {
+    clearTimeout(this.resultTimer);
+    clearTimeout(this.bannerTimer);
+    this.stampTimers.forEach((t) => clearTimeout(t));
+    this.stampTimers = [];
   }
 
   hideResult() {
-    clearTimeout(this.resultTimer);
-    clearTimeout(this.bannerTimer);
+    this.clearTimers();
+    delete this.root.dataset.result;
     this.el.banner.classList.remove('on', 'out');
     this.el.card.classList.remove('shown');
     // A hidden, still-focused Next button would answer a stray Enter during play.
     if (this.el.card.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-  }
-
-  /** Lifetime totals for the Stats list. */
-  setTotals(c: Counters, solved: number, atPar: number, levels: number) {
-    this.el.totals.innerHTML = `<dt>Levels solved</dt><dd>${solved} / ${levels}</dd><dt>Solved at par</dt><dd>${atPar}</dd>` +
-      COUNTER_KEYS.map((k) => `<dt>${COUNTER_LABELS[k]}</dt><dd>${fmt(k, c[k] ?? 0)}</dd>`).join('');
-  }
-
-  openSettings(open: boolean) {
-    if (open === this.settingsOpen) { if (open) this.syncToggles(); return; }
-    this.syncToggles();
-    if (open) sound.open();
-    this.el.sheet.classList.toggle('hidden', !open);
-    this.el['sheet-scrim'].classList.toggle('hidden', !open);
-  }
-
-  get settingsOpen() {
-    return !this.el.sheet.classList.contains('hidden');
   }
 }

@@ -1,27 +1,28 @@
-// The tiles of a level (GAME_PLAN §4.5, §9): floor, the square goal shaft, glass, soft and firm
-// plates (with glyphs that say which bridge they drive and how), bridge beams in their slots, the
-// split tile and its target markers. Every cell lives in its own group so the board can rise, dip,
+// The tiles of a level (GAME_PLAN §4.5, §9, §26): floor, the square goal shaft, glass, ice, crumbling
+// sandstone, soft and firm plates (with glyphs that say which bridge they drive and how), bridge
+// beams in their slots, the split tile and its target markers, and the hint glow pooled on tiles. Every cell lives in its own group so the board can rise, dip,
 // ripple and sink; the channels add up in applyY().
 import * as THREE from 'three';
 import type { Cell } from '../core/grid';
 import type { BeamMode, Level, Link } from '../core/level';
 import { cancelTweens, ease, reducedMotion, tween } from '../anim/motion';
-import { camRight, toneMaterial } from './materials';
+import { applyTheme, camRight, toneMaterial } from './materials';
 import type { Palette } from './palette';
 import { GLASS_OPACITY, GlassTile, type GlassMats } from './glass';
+import { type SandMats, SandTile, sandDust, sandWarmup } from './sandstone';
 import {
-  BRICK_W, GOAL_DEPTH, GOAL_HOLE, TILE, TILE_H, box, button, dashedSquare, disc, frustum, mergeShapes,
+  BRICK_W, GOAL_DEPTH, GOAL_HOLE, SAND_TOP, TILE, TILE_H, box, button, dashedSquare, disc, frustum, mergeShapes,
   shaftGeometry, slab, squareFrame, squareRim,
 } from './shapes';
 
 const BEAM_DROP = 1.3;
 const key = (c: Cell) => `${c[0]},${c[1]}`;
-/** One calm accent per bridge id (in id order): plate glyphs and that bridge's slot pins share it. */
-const ACCENTS = ['#2F6F73', '#8A4B76', '#3D5A99', '#B4532A', '#4F7A35'];
 /** Ground directions that read as screen up and screen right in the true-isometric view. */
 const UP = new THREE.Vector3(-Math.SQRT1_2, 0, -Math.SQRT1_2);
 const RIGHT = new THREE.Vector3(Math.SQRT1_2, 0, -Math.SQRT1_2);
 const GLOW_REST = 0.38, GLOW_READY = 0.75;
+/** Breathing of the hint glow: one slow swell every 2.4 s. */
+const NUDGE_HZ = 1 / 2.4;
 const G_WEIGHT = 3, G_SPLIT = 4;
 const MODE_GLYPH: Record<BeamMode, number> = { open: 0, close: 1, toggle: 2 };
 const inCubic = (t: number) => t * t * t;
@@ -108,6 +109,12 @@ export class Board {
   private beams = new Map<string, Beam>();
   private plates = new Map<string, Plate>();
   private glass = new Map<string, GlassTile>();
+  private sand = new Map<string, SandTile>();
+  /** The same tiles by their index in State.gone. */
+  private sandByIndex: SandTile[] = [];
+  private warmup: ReturnType<typeof sandWarmup> | null = null;
+  private warmFrames = 3;
+  private iceMat: THREE.ShaderMaterial | null = null;
   private glassCells: { gt: GlassTile; g: THREE.Group }[] = [];
   private disposables: { dispose(): void }[] = [];
   private decals = new Map<string, THREE.MeshBasicMaterial>();
@@ -124,20 +131,41 @@ export class Board {
   private time = 0;
   private glowLevel = GLOW_REST;
   private glowBoost = 0;
+  private goalGain: number;
+  private haloMat: THREE.ShaderMaterial | null = null;
+  private readonly accents: readonly string[];
+  private nudgeG: THREE.PlaneGeometry;
+  private nudgeMat: THREE.ShaderMaterial;
+  private nudges: THREE.Mesh[] = [];
+  /** Cells the hint glow is on (or fading in on), as one key; '' when it is off. */
+  private nudgeKey = '';
+  private nudgeLevel = 0;
+  private nudgeTime = 0;
 
   constructor(private L: Level, p: Palette) {
+    applyTheme(p);
+    this.accents = p.accents;
+    this.goalGain = p.look.goalGain;
     this.atlas = this.keep(glyphAtlas());
     const floorMat = this.keep(toneMaterial(p.top, p.left, p.right, { grain: 'stone' }));
     const glassMats: GlassMats = {
       slab: this.keep(toneMaterial(p.glassTop, p.glassLeft, p.glassRight, { opacity: GLASS_OPACITY, grain: 'glass' })),
       restore: this.keep(toneMaterial(p.glassTop, p.glassLeft, p.glassRight, { opacity: 0, grain: 'glass' })),
-      cracked: this.keep(toneMaterial('#FFFFFF', p.glassTop, p.glassLeft, { opacity: 1, grain: 'glass' })),
-      shard: this.keep(toneMaterial(p.shard ?? p.glassTop, p.glassLeft, p.glassRight, { opacity: 0.72, grain: 'glass' })),
-      line: this.keep(new THREE.LineBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0, depthWrite: false })),
+      cracked: this.keep(toneMaterial(p.glassEdge, p.glassTop, p.glassLeft, { opacity: 1, grain: 'glass' })),
+      shard: this.keep(toneMaterial(p.shard, p.glassLeft, p.glassRight, { opacity: 0.72, grain: 'glass' })),
+      line: this.keep(new THREE.LineBasicMaterial({ color: p.glassEdge, transparent: true, opacity: 0, depthWrite: false })),
     };
+    // Made only when the level has such tiles, so other levels compile nothing extra.
+    let sandMats: SandMats | null = null;
+    const sandMaterials = () => sandMats ??= {
+      slab: this.keep(toneMaterial(p.sandTop, p.sandLeft, p.sandRight, { grain: 'sand' })),
+      chunk: this.keep(toneMaterial(p.sandTop, p.sandLeft, p.sandRight, { opacity: 1, grain: 'sand', loose: true })),
+      dust: this.keep(sandDust(p.crumb)),
+    };
+    const iceMaterial = () => this.iceMat ??= this.keep(toneMaterial(p.iceTop, p.iceLeft, p.iceRight, { grain: 'ice', glint: p.iceGlint }));
     const softMat = this.keep(toneMaterial(p.softTop, p.softSide, shade(p.softSide, 0.85), { grain: 'plate' }));
     const firmMat = this.keep(toneMaterial(p.firmTop, p.firmLeft, p.firmRight, { grain: 'plate' }));
-    const edgeMat = this.keep(new THREE.LineBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.75 }));
+    const edgeMat = this.keep(new THREE.LineBasicMaterial({ color: p.glassEdge, transparent: true, opacity: 0.75 }));
     const grooveMat = this.decal(p.seam, 0.42, false);
     this.markerMat = this.keep(new THREE.MeshBasicMaterial({
       color: p.marker, transparent: true, opacity: 0.55, depthWrite: false,
@@ -170,6 +198,31 @@ export class Board {
     this.glint.position.y = 0.004;
     this.glint.visible = false;
 
+    // The hint glow: one shared material, a quad per lit tile. Drawn before every other see-through
+    // thing on the tile (renderOrder -1), so plates, glyphs and markers always sit on top of it.
+    this.nudgeG = this.keep(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
+    this.nudgeMat = this.keep(new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+      uniforms: { uColor: { value: new THREE.Color(p.nudge) }, uCore: { value: new THREE.Color(p.glow) }, uI: { value: 0 } },
+      vertexShader: glowVert,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor, uCore;
+        uniform float uI;
+        varying vec2 vUv;
+        void main() {
+          // A rounded pool: full in the middle, easing off to almost nothing at the tile's edge.
+          vec2 q = abs(vUv - 0.5) * 2.0;
+          float d = length(max(q - 0.3, 0.0)) / 0.7;
+          float pool = 1.0 - smoothstep(0.1, 1.0, d);
+          // A pale heart inside the warm colour: one of the two shows on any tile.
+          float heart = 1.0 - smoothstep(0.0, 0.62, length(q));
+          gl_FragColor = vec4(mix(uColor, uCore, 0.6 * heart), uI * pool);
+          #include <colorspace_fragment>
+        }`,
+    }));
+
+    const seedOf = (x: number, y: number) => (Math.imul(x + 1, 73856093) ^ Math.imul(y + 1, 19349663)) >>> 0;
     for (let y = 0; y < L.H; y++) for (let x = 0; x < L.W; x++) {
       const t = L.tiles[y][x];
       if (t.t === 'void') continue;
@@ -178,7 +231,14 @@ export class Board {
       if (t.t === 'bridge') continue; // beams are built per bridge below
       const c = this.cell(x, y);
       if (t.t === 'goal') { this.buildGoal(c.g, p, floorMat); continue; }
-      const base = new THREE.Mesh(slabG, t.t === 'glass' ? glassMats.slab : floorMat);
+      if (t.t === 'sand') {
+        const k = key([x, y]);
+        const st = new SandTile(c.g, seedOf(x, y), sandMaterials(), this.t(`load-${k}`), this.t(`sand-${k}`));
+        this.sand.set(k, st);
+        this.sandByIndex[t.i] = st;
+        continue;
+      }
+      const base = new THREE.Mesh(slabG, t.t === 'glass' ? glassMats.slab : t.t === 'ice' ? iceMaterial() : floorMat);
       base.castShadow = t.t !== 'glass';
       base.receiveShadow = true;
       c.g.add(base);
@@ -186,8 +246,7 @@ export class Board {
         case 'glass': {
           const edges = new THREE.LineSegments(glassEdges, edgeMat);
           c.g.add(edges);
-          const seed = (Math.imul(x + 1, 73856093) ^ Math.imul(y + 1, 19349663)) >>> 0;
-          const gt = new GlassTile(c.g, base, [edges], seed, glassMats, this.t(`glass-${key([x, y])}`));
+          const gt = new GlassTile(c.g, base, [edges], seedOf(x, y), glassMats, this.t(`glass-${key([x, y])}`));
           this.glass.set(key([x, y]), gt);
           this.glassCells.push({ gt, g: c.g });
           break;
@@ -213,7 +272,7 @@ export class Board {
           const part = new THREE.Group();
           const m = new THREE.Mesh(firmG, firmMat);
           m.castShadow = m.receiveShadow = true;
-          const w = new THREE.Mesh(this.glyph(G_WEIGHT, 0.2, 1.3), this.decal(shade(p.firmRight, 0.8), 0.6));
+          const w = new THREE.Mesh(this.glyph(G_WEIGHT, 0.2, 1.3), this.decal(p.engrave, 0.6));
           w.position.set(UP.x * 0.13, 0.092, UP.z * 0.13);
           part.add(m, w);
           this.addLinkGlyphs(part, t.links, new THREE.Vector3(-UP.x * 0.12, 0.092, -UP.z * 0.12), 0.17, 0.19);
@@ -237,6 +296,11 @@ export class Board {
       }
     }
 
+    if (this.sand.size) {
+      this.warmup = sandWarmup(sandMaterials());
+      this.group.add(this.warmup.group);
+    }
+
     // Bridge beams: each cell's slab rises into its slot (in) or sinks, faded, out of it. The slot
     // keeps a dashed outline while the beam is not fully in, and corner pins in the bridge's accent.
     const dashG = this.keep(dashedSquare(0.88, 0.032));
@@ -245,7 +309,7 @@ export class Board {
     const dashMat = this.decal(p.rail, 0.7, false);
     L.beamIds.forEach((id, bi) => {
       const mat = this.keep(toneMaterial(p.beamTop, p.beamLeft, p.beamRight, { opacity: 1, grain: 'beam' }));
-      const accent = ACCENTS[bi % ACCENTS.length];
+      const accent = this.accents[bi % this.accents.length];
       const pinMat = this.keep(toneMaterial(accent, shade(accent, 0.82), shade(accent, 0.66)));
       const beam: Beam = { slabs: [], dashes: [], mat, on: L.initBeams[bi] === '1', k: 0 };
       for (const [x, y] of L.beamCells[id]) {
@@ -316,7 +380,7 @@ export class Board {
   }
 
   private accent(bridge: string) {
-    return ACCENTS[Math.max(0, this.L.beamIds.indexOf(bridge)) % ACCENTS.length];
+    return this.accents[Math.max(0, this.L.beamIds.indexOf(bridge)) % this.accents.length];
   }
 
   /** One glyph per link, in its bridge's accent: up = opens, down = closes, two arrows = toggles. */
@@ -341,12 +405,12 @@ export class Board {
     ])), floorMat);
     frame.castShadow = frame.receiveShadow = true;
 
-    const glowCol = new THREE.Color(p.glow ?? '#FFD27A');
+    const glowCol = new THREE.Color(p.glow);
     this.shaftMat = this.keep(new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
       uniforms: {
-        uWall: { value: new THREE.Color(p.holeWall ?? '#6B5A12') },
-        uDeep: { value: new THREE.Color(p.holeDeep ?? '#1E1A08') },
+        uWall: { value: new THREE.Color(p.holeWall) },
+        uDeep: { value: new THREE.Color(p.holeDeep) },
         uGlowCol: { value: glowCol },
         uCamRight: camRight,
         uDepth: { value: GOAL_DEPTH },
@@ -381,7 +445,7 @@ export class Board {
     // A hair inside the frame's inner faces so the two never fight.
     const shaft = new THREE.Mesh(this.keep(shaftGeometry(GOAL_HOLE - 0.002, GOAL_DEPTH)), this.shaftMat);
 
-    const gf = p.goalFrame ?? p.bowlRim;
+    const gf = p.goalFrame;
     const rim = new THREE.Mesh(this.keep(squareRim(TILE, GOAL_HOLE, 0.006, 0.006)),
       this.keep(toneMaterial(gf, shade(gf, 0.82), shade(gf, 0.66), { grain: 'metal' })));
     rim.position.y = -0.004;
@@ -408,6 +472,28 @@ export class Board {
     this.glowTube.position.y = -GOAL_DEPTH + 0.002;
     this.glowTube.renderOrder = 2;
     g.add(frame, shaft, rim, this.glowTube);
+
+    // In the dark the goal also lights the tiles around it.
+    if (p.look.goalHalo > 0) {
+      this.haloMat = this.keep(new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: { uColor: { value: glowCol }, uIntensity: { value: 0 }, uHalo: { value: p.look.goalHalo } },
+        vertexShader: glowVert,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uColor;
+          uniform float uIntensity, uHalo;
+          varying vec2 vUv;
+          void main() {
+            float d = min(1.0, length(vUv - 0.5) * 2.0);
+            gl_FragColor = vec4(uColor, uHalo * uIntensity * pow(1.0 - d, 2.2));
+            #include <colorspace_fragment>
+          }`,
+      }));
+      // Just above a soft plate's button, so a neighbouring plate is lit with its tile.
+      const halo = new THREE.Mesh(this.keep(new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2)), this.haloMat);
+      halo.position.y = 0.04;
+      g.add(halo);
+    }
   }
 
   // ---------------------------------------------------------------- beams and plates
@@ -475,6 +561,66 @@ export class Board {
     for (const gt of this.glass.values()) gt.restore();
   }
 
+  // ---------------------------------------------------------------- sandstone
+
+  /**
+   * Make every sandstone tile match State.gone ('1' = crumbled). Animated, a tile cracks and drops
+   * apart, or gathers back after an undo; otherwise it snaps. Tiles already there don't move.
+   */
+  setGone(gone: string, animate: boolean) {
+    this.sandByIndex.forEach((st, i) => st.setGone(gone[i] === '1', animate));
+  }
+
+  /** The cells pieces rest on now: sandstone there keeps its cracks open, the rest eases shut. */
+  load(cells: Cell[], animate = true) {
+    if (!this.sand.size) return;
+    const on = new Set(cells.map(key));
+    for (const [k, st] of this.sand) st.load(on.has(k), animate);
+  }
+
+  // ---------------------------------------------------------------- hint glow
+
+  /** Pool a soft, pulsing warm light on these tiles (the first hint tier). null fades it out. */
+  highlight(cells: Cell[] | null) {
+    const at = (cells ?? []).filter((c) => this.cells.has(key(c)));
+    const want = at.map(key).join(' ');
+    if (want === this.nudgeKey) return;
+    this.nudgeKey = want;
+    const set = (v: number) => { this.nudgeLevel = v; this.applyNudge(); };
+    const show = () => {
+      this.placeNudges(at);
+      if (!at.length) { set(0); return; }
+      this.nudgeTime = 0;
+      tween(0, 1, 0.45, set, { ease: ease.inOutSine, tag: this.t('nudge') });
+    };
+    // Light already on other tiles goes out first, then comes up on the new ones.
+    if (this.nudgeLevel > 0.01) tween(this.nudgeLevel, 0, at.length ? 0.18 : 0.35, set, { ease: ease.outCubic, tag: this.t('nudge'), done: show });
+    else { cancelTweens(this.t('nudge')); show(); }
+  }
+
+  private placeNudges(at: Cell[]) {
+    while (this.nudges.length < at.length) {
+      const m = new THREE.Mesh(this.nudgeG, this.nudgeMat);
+      m.position.y = 0.0025;
+      this.nudges.push(m);
+    }
+    this.nudges.forEach((m, i) => {
+      if (i >= at.length) { m.removeFromParent(); return; }
+      const k = key(at[i]);
+      const s = this.sand.has(k) ? 2 * SAND_TOP : TILE;
+      m.scale.set(s, 1, s);
+      // Glass is see-through too and has to be drawn before the light that falls on it.
+      m.renderOrder = this.glass.has(k) ? 1 : -1;
+      this.cells.get(k)!.g.add(m);
+    });
+  }
+
+  private applyNudge() {
+    // Starts at the top of the swell, so the glow arrives bright and then breathes.
+    const swell = reducedMotion() ? 0.8 : 0.72 + 0.28 * Math.cos(this.nudgeTime * NUDGE_HZ * Math.PI * 2);
+    this.nudgeMat.uniforms.uI.value = 0.66 * this.nudgeLevel * swell;
+  }
+
   // ---------------------------------------------------------------- board motion
 
   /** A gentle ripple outward from a cell (the goal, when the level is solved). */
@@ -494,6 +640,8 @@ export class Board {
 
   /** The tiles under a landing piece dip a touch and spring back (weight 0..1). */
   land(cells: Cell[], weight: number) {
+    // Sandstone gives at the moment of impact; load() settles who is standing where afterwards.
+    for (const at of cells) this.sand.get(key(at))?.load(true);
     if (reducedMotion()) return;
     const amp = 0.015 + 0.015 * Math.min(1, Math.max(0, weight));
     for (const at of cells) {
@@ -585,13 +733,18 @@ export class Board {
     this.applyGlow();
     this.markerMat.opacity = rm ? 0.55 : 0.5 + 0.08 * Math.sin(this.time * 1.7);
     this.updateGlint(dt, rm);
+    if (this.warmup && --this.warmFrames < 0) { this.warmup.dispose(); this.warmup = null; }
+    // The reflection holds still under reduced motion (the ice keeps its shine).
+    if (this.iceMat && !rm) this.iceMat.uniforms.uGlintT.value += dt;
+    if (this.nudgeLevel > 0) { this.nudgeTime += dt; this.applyNudge(); }
   }
 
   private applyGlow() {
     const breath = reducedMotion() ? 1 : 0.86 + 0.14 * Math.sin(this.time * 1.25);
-    const v = this.glowLevel * breath + this.glowBoost;
+    const v = (this.glowLevel * breath + this.glowBoost) * this.goalGain;
     this.glowMat.uniforms.uIntensity.value = v;
     this.shaftMat.uniforms.uGlow.value = v;
+    if (this.haloMat) this.haloMat.uniforms.uIntensity.value = v;
   }
 
   private updateGlint(dt: number, rm: boolean) {
@@ -620,6 +773,8 @@ export class Board {
   dispose() {
     for (const tag of this.tags) cancelTweens(tag);
     for (const gt of this.glass.values()) gt.dispose();
+    for (const st of this.sand.values()) st.dispose();
+    this.warmup?.dispose();
     this.group.removeFromParent();
     for (const d of this.disposables) d.dispose();
   }

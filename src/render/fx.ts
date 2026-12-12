@@ -1,9 +1,9 @@
-// Small, quiet effects: landing dust, plate rings, goal sparkles and split trails.
+// Small, quiet effects: landing dust, plate rings, goal sparkles, split trails, frost and footprints.
 // One pooled THREE.Points (custom shader, per-particle colour, alpha, size and blend) plus a few ring
-// meshes. Everything is simulated on the CPU in update(dt) with no per-frame allocation.
+// and footprint meshes. Everything is simulated on the CPU in update(dt) with no per-frame allocation.
 import * as THREE from 'three';
 import type { Cell } from '../core/grid';
-import { reducedMotion } from '../anim/motion';
+import { damp, reducedMotion } from '../anim/motion';
 import type { Palette } from './palette';
 
 const MAX = 256;
@@ -35,6 +35,22 @@ const sstep = (a: number, b: number, x: number) => {
 };
 /** Inverse of ease.inOutCubic: when a piece moving on that curve reaches fraction s of its path. */
 const invInOutCubic = (s: number) => (s < 0.5 ? Math.cbrt(s / 4) : 1 - Math.cbrt(2 * (1 - s)) / 2);
+
+/** A footprint is gone once this many newer ones have been left. */
+const PRINT_LIFE = 6;
+/** Strength of the newest footprint: something you notice, never something you read. */
+const PRINT_A = 0.2;
+/** Half the width of a footprint (a tile is 0.96 wide), and the border its soft edge needs. */
+const PRINT_HALF = 0.33;
+const PRINT_PAD = 0.08;
+
+interface Print {
+  mesh: THREE.Mesh; mat: THREE.ShaderMaterial; cells: Cell[];
+  /** How many footprints are newer; -1 = free. */
+  rank: number;
+  /** Shown strength, and where it is heading. */
+  a: number; goal: number;
+}
 
 interface Ring { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; age: number; life: number }
 
@@ -83,7 +99,11 @@ export class Fx {
   private readonly ringGeo: THREE.PlaneGeometry;
   private readonly rings: Ring[] = [];
 
+  /** One more than can be seen at once, so the oldest can finish fading. */
+  private readonly prints: Print[] = [];
+
   private readonly cDust: THREE.Color;
+  private readonly cFrost: THREE.Color;
   private readonly cSparkle: THREE.Color;
   private readonly cGlow: THREE.Color;
   private readonly glowHex: string;
@@ -92,6 +112,7 @@ export class Fx {
     this.cDust = new THREE.Color(p.dust);
     this.cSparkle = new THREE.Color(p.sparkle);
     this.cGlow = new THREE.Color(p.glow);
+    this.cFrost = new THREE.Color(p.iceGlint);
     this.glowHex = p.glow;
 
     this.aPos = new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage);
@@ -208,6 +229,53 @@ export class Fx {
       mesh.scale.setScalar(RING_SIZE);
       this.group.add(mesh);
       this.rings.push({ mesh, mat, age: 0, life: 0 });
+    }
+
+    // Footprints darken light tiles; on the night theme's dark ones they catch the lamp instead.
+    const tile = new THREE.Color(p.top);
+    const dark = 0.2126 * tile.r + 0.7152 * tile.g + 0.0722 * tile.b < 0.25;
+    const printMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
+      uniforms: {
+        uColor: { value: new THREE.Color(dark ? p.glow : p.shadow) },
+        uAlpha: { value: 0 },
+        uBox: { value: new THREE.Vector2(PRINT_HALF, PRINT_HALF) },
+      },
+      vertexShader: /* glsl */ `
+        uniform vec2 uBox;
+        varying vec2 vP;
+        void main() {
+          vP = (uv - 0.5) * 2.0 * (uBox + ${PRINT_PAD.toFixed(3)});
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor;
+        uniform vec2 uBox;
+        uniform float uAlpha;
+        varying vec2 vP;
+        void main() {
+          vec2 q = abs(vP) - uBox + 0.1;
+          float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.1;
+          // Pressed harder at the rim, like a heavy box on soft ground.
+          float fill = 1.0 - smoothstep(-0.05, 0.05, d);
+          float rim = 1.0 - smoothstep(0.0, 0.09, abs(d + 0.04));
+          float a = uAlpha * (0.62 * fill + 0.38 * rim);
+          if (a < 0.003) discard;
+          gl_FragColor = vec4(uColor, a);
+          #include <colorspace_fragment>
+        }`,
+    });
+    for (let i = 0; i <= PRINT_LIFE + 1; i++) {
+      const mat = i === 0 ? printMat : printMat.clone();
+      const mesh = new THREE.Mesh(this.ringGeo, mat);
+      mesh.renderOrder = 1;
+      mesh.visible = false;
+      this.group.add(mesh);
+      this.prints.push({ mesh, mat, cells: [], rank: -1, a: 0, goal: 0 });
     }
   }
 
@@ -326,7 +394,80 @@ export class Fx {
     }
   }
 
-  /** Drop every live effect at once (restart, undo, level teardown). */
+  /**
+   * A breath of frost behind a piece gliding over ice. `at` is the middle of its trailing bottom
+   * edge, `dir` the way it moves and `halfWidth` half of that edge.
+   */
+  frost(at: THREE.Vector3, dir: THREE.Vector3, halfWidth: number) {
+    const rm = reducedMotion();
+    const n = rm ? 1 : halfWidth > 0.6 ? 5 : 3;
+    for (let k = 0; k < n; k++) {
+      const i = this.alloc();
+      const side = (((k + Math.random()) / n) * 2 - 1) * halfWidth;
+      const back = Math.random() * 0.14;
+      this.emit(i,
+        at.x - dir.z * side - dir.x * back, 0.03 + Math.random() * 0.05, at.z + dir.x * side - dir.z * back,
+        dir.x * 0.5 + (Math.random() - 0.5) * 0.2, 0.1 + 0.2 * Math.random(), dir.z * 0.5 + (Math.random() - 0.5) * 0.2,
+        rm ? 0.35 : 0.55 + 0.4 * Math.random(), 0);
+      // Mostly soft haze, with a small bright crystal now and then.
+      const crystal = Math.random() < 0.35;
+      this.style(i, this.cFrost, 1, crystal ? 0.85 : 0.38, crystal ? 0.045 : 0.13 + 0.07 * Math.random(),
+        crystal ? 0.6 : 1.8, crystal ? 0.5 : 0.9, crystal ? 0.3 : 0.7, 0.3, 0.08, 0.25);
+      this.ay[i] = -0.2;
+      this.drag[i] = 4;
+      this.floor[i] = 0.03;
+    }
+  }
+
+  // ---- footprints ----
+
+  /** A faint mark where the brick stood (square) or lay (long). It fades over the next few. */
+  footprint(cells: Cell[], standing: boolean) {
+    if (!cells.length) return;
+    // A free mark, or else the oldest.
+    let next = this.prints[0];
+    for (const q of this.prints) {
+      if (q.rank < 0 && q.a <= 0) { next = q; break; }
+      if (q.rank > next.rank) next = q;
+    }
+    for (const q of this.prints) {
+      if (q.rank < 0) continue;
+      q.rank++;
+      q.goal = PRINT_A * Math.max(0, 1 - q.rank / PRINT_LIFE);
+      if (q.rank >= PRINT_LIFE) q.rank = -1; // forgotten; it only finishes fading
+    }
+    let x = 0, z = 0;
+    for (const c of cells) { x += c[0] / cells.length; z += c[1] / cells.length; }
+    const long = !standing && cells.length > 1 ? 0.5 : 0;
+    const alongX = long > 0 && cells[0][0] !== cells[1][0];
+    const hx = PRINT_HALF + (alongX ? long : 0), hz = PRINT_HALF + (alongX ? 0 : long);
+    next.cells = cells;
+    next.rank = 0;
+    next.a = 0;
+    next.goal = PRINT_A;
+    next.mesh.position.set(x, 0.008, z);
+    next.mesh.scale.set(2 * (hx + PRINT_PAD), 1, 2 * (hz + PRINT_PAD));
+    (next.mat.uniforms.uBox.value as THREE.Vector2).set(hx, hz);
+    next.mat.uniforms.uAlpha.value = 0;
+    next.mesh.visible = true;
+  }
+
+  /** Fade the marks on a cell whose tile is going away, so none is left hanging in the air. */
+  liftFootprints(at: Cell) {
+    for (const q of this.prints) {
+      if (q.cells.some((c) => c[0] === at[0] && c[1] === at[1])) { q.rank = -1; q.goal = 0; }
+    }
+  }
+
+  clearFootprints() {
+    for (const q of this.prints) {
+      q.rank = -1;
+      q.a = q.goal = 0;
+      q.mesh.visible = false;
+    }
+  }
+
+  /** Drop every live effect at once (restart, undo, level teardown), except the footprints: see clearFootprints. */
   clear() {
     this.life.fill(0);
     this.size.fill(0);
@@ -346,6 +487,13 @@ export class Fx {
       if (r.age >= r.life) { r.life = 0; r.mesh.visible = false; continue; }
       r.mat.uniforms.uT.value = r.age / r.life;
     }
+    for (const q of this.prints) {
+      if (!q.mesh.visible || q.a === q.goal) continue;
+      q.a = damp(q.a, q.goal, 7, dt);
+      if (Math.abs(q.a - q.goal) < 0.002) q.a = q.goal;
+      q.mat.uniforms.uAlpha.value = q.a;
+      if (q.a <= 0) q.mesh.visible = false;
+    }
   }
 
   dispose() {
@@ -354,6 +502,7 @@ export class Fx {
     this.mat.dispose();
     this.ringGeo.dispose();
     for (const r of this.rings) r.mat.dispose();
+    for (const q of this.prints) q.mat.dispose();
   }
 
   // ---- pool ----

@@ -12,6 +12,7 @@ import { reducedMotion, updateTweens } from '../anim/motion';
 import type { Move } from '../core/grid';
 import { Stage } from '../render/scene';
 import { ALL_TOPICS, TOPICS, type Topic } from './guideTopics';
+import { themeName } from './myLevels';
 
 export type { Topic } from './guideTopics';
 export { ALL_TOPICS, topicsFor } from './guideTopics';
@@ -259,7 +260,7 @@ export class Guide {
     try {
       stage = new Stage(canvas, { size: measure, hudFraction: 0.9, shadows: false });
       // demo: no input, sound, haptics, timers or board intro (GameOptions contract).
-      const game = new Game(stage, card.def, NOOP, { classic: false, firstLevel: false, demo: true });
+      const game = new Game(stage, card.def, NOOP, { classic: false, firstLevel: false, demo: true, theme: themeName() });
       game.enabled = true;
       let stop = () => {};
       const stopped = new Promise<void>((res) => { stop = () => res(); });

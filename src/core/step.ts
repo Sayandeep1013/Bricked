@@ -1,4 +1,4 @@
-// One move, resolved in the exact order of GAME_PLAN §4.6. Returns the new state and the list of
+// One move, resolved in the exact order of GAME_PLAN §4.6 (and §26 for sandstone and ice). Returns the new state and the list of
 // events that happened, which rendering, sound, haptics and counters all consume (§11.3).
 import { type Body, type Brick, type Cell, type Dir, type Move, type State, DELTA, cellsOf, roll, sameCell } from './grid';
 import { type Level, tileAt } from './level';
@@ -16,7 +16,11 @@ export type GameEvent =
   | { t: 'fall'; who: 'brick' | 0 | 1; reason: 'edge' | 'beam' | 'crack'; held: Cell[] }
   | { t: 'split'; from: Brick; a: Cell; b: Cell }
   | { t: 'rejoin'; to: Brick }
-  | { t: 'win' };
+  | { t: 'win' }
+  /** One cell of gliding over ice, after the roll or step. The last one may end over nothing: a fall follows. */
+  | { t: 'slide'; who: 'brick' | 0 | 1; from: Brick | Cell; to: Brick | Cell; dir: Dir }
+  /** Sandstone giving way behind the moved piece: always last, even after a win. */
+  | { t: 'crumble'; at: Cell };
 
 export type Outcome = 'ok' | 'win' | 'fall' | 'refused';
 
@@ -27,11 +31,12 @@ export interface StepResult {
   events: GameEvent[];
 }
 
-/** Does the tile at (x,y) hold something, given the beams? (§4.3) */
-export function holds(L: Level, beams: string, x: number, y: number): boolean {
+/** Does the tile at (x,y) hold something, given the beams and the crumbled sandstone? (§4.3, §26) */
+export function holds(L: Level, beams: string, gone: string, x: number, y: number): boolean {
   const t = tileAt(L, x, y);
   if (t.t === 'void') return false;
   if (t.t === 'bridge') return beams[t.i] === '1';
+  if (t.t === 'sand') return gone[t.i] !== '1';
   return true;
 }
 
@@ -55,6 +60,45 @@ function firePlates(L: Level, beams: string, landed: Cell[], standing: boolean, 
   return out.join('');
 }
 
+const onIce = (L: Level, cells: readonly Cell[]) => cells.every(([x, y]) => tileAt(L, x, y).t === 'ice');
+
+/** Ice (§26): while every cell under the brick is ice, it glides one more cell. */
+function slideBrick(L: Level, b: Brick, dir: Dir, ev: GameEvent[]): Brick {
+  const [dx, dy] = DELTA[dir];
+  while (onIce(L, cellsOf(b))) {
+    const to: Brick = { k: b.k, x: b.x + dx, y: b.y + dy };
+    ev.push({ t: 'slide', who: 'brick', from: b, to, dir });
+    b = to;
+  }
+  return b;
+}
+
+/** The same for a cube, which also stops right before the other cube. */
+function slideCube(L: Level, c: Cell, other: Cell, who: 0 | 1, dir: Dir, ev: GameEvent[]): Cell {
+  const [dx, dy] = DELTA[dir];
+  while (onIce(L, [c])) {
+    const to: Cell = [c[0] + dx, c[1] + dy];
+    if (sameCell(to, other)) break;
+    ev.push({ t: 'slide', who, from: c, to, dir });
+    c = to;
+  }
+  return c;
+}
+
+/** Sandstone (§26): the cells the moved piece has left crumble. A roll, step or slide never ends on a
+ *  cell it started from, so that is simply every cell it stood on before the move. */
+function crumble(L: Level, gone: string, left: Cell[], ev: GameEvent[]): string {
+  if (!gone) return gone;
+  const out = gone.split('');
+  for (const [x, y] of left) {
+    const t = tileAt(L, x, y);
+    if (t.t !== 'sand' || out[t.i] === '1') continue;
+    out[t.i] = '1';
+    ev.push({ t: 'crumble', at: [x, y] });
+  }
+  return out.join('');
+}
+
 export function step(L: Level, st: State, m: Move): StepResult {
   const ev: GameEvent[] = [];
   const fall = (who: 'brick' | 0 | 1, reason: 'edge' | 'beam' | 'crack', held: Cell[] = []): StepResult => {
@@ -65,58 +109,62 @@ export function step(L: Level, st: State, m: Move): StepResult {
 
   if (body.k !== 'C') {
     if (m === 'T') return { outcome: 'refused', state: st, events: [] };
-    const to = roll(body, m);
-    ev.push({ t: 'roll', from: body, to, dir: m });
+    const landed = roll(body, m);
+    ev.push({ t: 'roll', from: body, to: landed, dir: m });
+    // 1b. ice carries it on; every check below is for where it stops
+    const to = slideBrick(L, landed, m, ev);
     const occ = cellsOf(to);
+    const held = (beams: string) => occ.filter(([x, y]) => holds(L, beams, st.gone, x, y));
     // 2. support against the beams as they are now
-    if (!occ.every(([x, y]) => holds(L, st.beams, x, y))) return fall('brick', 'edge', occ.filter(([x, y]) => holds(L, st.beams, x, y)));
+    if (held(st.beams).length < occ.length) return fall('brick', 'edge', held(st.beams));
     // 3. a standing brick cracks glass
     if (to.k === 'S' && tileAt(L, to.x, to.y).t === 'glass') { ev.push({ t: 'crack', at: [to.x, to.y] }); return fall('brick', 'crack'); }
     // 4. plates
     const beams = firePlates(L, st.beams, occ, to.k === 'S', ev);
     // 5. support again: a beam may have slid out from under the brick (E2)
-    if (!occ.every(([x, y]) => holds(L, beams, x, y))) return fall('brick', 'beam', occ.filter(([x, y]) => holds(L, beams, x, y)));
+    if (held(beams).length < occ.length) return fall('brick', 'beam', held(beams));
     // 6. win or split
     const here = tileAt(L, to.x, to.y);
     if (to.k === 'S' && here.t === 'goal') {
       ev.push({ t: 'win' });
-      return { outcome: 'win', state: { body: to, beams }, events: ev };
+      return { outcome: 'win', state: { body: to, beams, gone: crumble(L, st.gone, cellsOf(body), ev) }, events: ev };
     }
     if (to.k === 'S' && here.t === 'split') {
       const [a, b] = here.to;
       ev.push({ t: 'split', from: to, a, b });
       const b2 = firePlates(L, beams, [a, b], false, ev);
-      return { outcome: 'ok', state: { body: { k: 'C', a, b, act: 0 }, beams: b2 }, events: ev };
+      return { outcome: 'ok', state: { body: { k: 'C', a, b, act: 0 }, beams: b2, gone: crumble(L, st.gone, cellsOf(body), ev) }, events: ev };
     }
-    return { outcome: 'ok', state: { body: to, beams }, events: ev };
+    return { outcome: 'ok', state: { body: to, beams, gone: crumble(L, st.gone, cellsOf(body), ev) }, events: ev };
   }
 
   // Split mode.
   if (m === 'T') {
     const act = (1 - body.act) as 0 | 1;
-    return { outcome: 'ok', state: { body: { ...body, act }, beams: st.beams }, events: [{ t: 'switch', act }] };
+    return { outcome: 'ok', state: { body: { ...body, act }, beams: st.beams, gone: st.gone }, events: [{ t: 'switch', act }] };
   }
   const [dx, dy] = DELTA[m];
   const me = body.act === 0 ? body.a : body.b;
   const other = body.act === 0 ? body.b : body.a;
-  const np: Cell = [me[0] + dx, me[1] + dy];
+  const first: Cell = [me[0] + dx, me[1] + dy];
   // E13: a cube can't move into the other cube.
-  if (sameCell(np, other)) return { outcome: 'refused', state: st, events: [{ t: 'refused', cube: body.act, dir: m }] };
-  ev.push({ t: 'step', cube: body.act, from: me, to: np, dir: m });
-  if (!holds(L, st.beams, np[0], np[1])) return fall(body.act, 'edge');
+  if (sameCell(first, other)) return { outcome: 'refused', state: st, events: [{ t: 'refused', cube: body.act, dir: m }] };
+  ev.push({ t: 'step', cube: body.act, from: me, to: first, dir: m });
+  const np = slideCube(L, first, other, body.act, m, ev);
+  if (!holds(L, st.beams, st.gone, np[0], np[1])) return fall(body.act, 'edge');
   const beams = firePlates(L, st.beams, [np], false, ev);
-  if (!holds(L, beams, np[0], np[1])) return fall(body.act, 'beam');
+  if (!holds(L, beams, st.gone, np[0], np[1])) return fall(body.act, 'beam');
   // E3: a beam slid out from under the other cube.
-  if (!holds(L, beams, other[0], other[1])) return fall((1 - body.act) as 0 | 1, 'beam');
-  // 7. rejoin when side by side
+  if (!holds(L, beams, st.gone, other[0], other[1])) return fall((1 - body.act) as 0 | 1, 'beam');
+  // 7. rejoin when side by side, where the cube stopped (not while it slides past)
   const adx = Math.abs(np[0] - other[0]), ady = Math.abs(np[1] - other[1]);
   if (adx + ady === 1) {
     const to: Brick = { k: adx ? 'H' : 'V', x: Math.min(np[0], other[0]), y: Math.min(np[1], other[1]) };
     ev.push({ t: 'rejoin', to });
-    return { outcome: 'ok', state: { body: to, beams }, events: ev };
+    return { outcome: 'ok', state: { body: to, beams, gone: crumble(L, st.gone, [me], ev) }, events: ev };
   }
   const next: Body = body.act === 0 ? { k: 'C', a: np, b: other, act: 0 } : { k: 'C', a: other, b: np, act: 1 };
-  return { outcome: 'ok', state: { body: next, beams }, events: ev };
+  return { outcome: 'ok', state: { body: next, beams, gone: crumble(L, st.gone, [me], ev) }, events: ev };
 }
 
 /** Play a move string from a state; stops at the first non-ok outcome. */

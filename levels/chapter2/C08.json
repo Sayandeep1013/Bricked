@@ -1,0 +1,19 @@
+{
+  "id": "C08",
+  "name": "Frosted Glass",
+  "caption": "Glass, then ice. Mind how you lie.",
+  "map": [
+    "S###..",
+    "..##..",
+    ".##gg.",
+    ".##gg.",
+    ".##iiG"
+  ],
+  "par": 15,
+  "solution": "RRDLDRULDLURDDR",
+  "shortest": 1,
+  "decoys": {
+    "stand up on the glass": "RRDD",
+    "onto the ice sideways, below the glass": "RRDLDRD"
+  }
+}

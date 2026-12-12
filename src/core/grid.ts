@@ -15,8 +15,13 @@ export interface Brick { k: 'S' | 'H' | 'V'; x: number; y: number }
 export interface Cubes { k: 'C'; a: Cell; b: Cell; act: 0 | 1 }
 export type Body = Brick | Cubes;
 
-/** Beam states as a string of '1' (in) / '0' (out), one char per beam in sorted id order. */
-export interface State { body: Body; beams: string }
+export interface State {
+  body: Body;
+  /** Beam states as a string of '1' (in) / '0' (out), one char per beam in sorted id order. */
+  beams: string;
+  /** Sandstone (§26): one char per sandstone cell in row-major order, '0' = whole, '1' = crumbled. */
+  gone: string;
+}
 
 export const isBrick = (b: Body): b is Brick => b.k !== 'C';
 
@@ -41,7 +46,8 @@ export function roll(b: Brick, d: Dir): Brick {
 
 export function stateKey(s: State): string {
   const b = s.body;
-  return b.k === 'C' ? `C${b.a[0]},${b.a[1]}|${b.b[0]},${b.b[1]}|${b.act}|${s.beams}` : `${b.k}${b.x},${b.y}|${s.beams}`;
+  const key = b.k === 'C' ? `C${b.a[0]},${b.a[1]}|${b.b[0]},${b.b[1]}|${b.act}|${s.beams}` : `${b.k}${b.x},${b.y}|${s.beams}`;
+  return s.gone ? `${key}|${s.gone}` : key;
 }
 
 export const sameCell = (p: Cell, q: Cell) => p[0] === q[0] && p[1] === q[1];

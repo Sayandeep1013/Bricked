@@ -1,0 +1,17 @@
+{
+  "id": "C06",
+  "name": "Slide",
+  "caption": "On ice you slide until something else catches you.",
+  "map": [
+    "S###...",
+    "####...",
+    "####...",
+    "..#iiiG"
+  ],
+  "par": 8,
+  "solution": "DRURDDDR",
+  "shortest": 1,
+  "decoys": {
+    "slide in lying down: you stop across the bowl, then tip off the end": "DRRDRR"
+  }
+}

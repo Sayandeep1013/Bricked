@@ -1,0 +1,2 @@
+- One more brick fact on the menu. Tap the line under the title until you find it.
+- The first update to arrive inside the app. If you can read this in Bricked, it works.

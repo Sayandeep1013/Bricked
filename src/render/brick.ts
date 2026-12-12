@@ -2,14 +2,20 @@
 // brick's own leading bottom edge. A fall is a small rigid-body sim: the brick tips about the rim
 // of the tile that still holds it, under gravity, and is then released into free flight, keeping
 // its velocity and spin. Every animation returns a promise so the game can play events in order.
+// Its character (GAME_PLAN §24) sits on top: skins, decal faces and idle life only ever touch the
+// materials and the inner squash group, never the pose.
 import * as THREE from 'three';
 import type { Body, Brick, Cell, Dir } from '../core/grid';
 import { DELTA, sameCell } from '../core/grid';
-import { cancelTweens, ease, reducedMotion, tween } from '../anim/motion';
-import { toneMaterial } from './materials';
+import { cancelTweens, damp, ease, reducedMotion, tween } from '../anim/motion';
+import type { SkinId } from '../app/store';
+import { camRight, depthUniforms } from './materials';
 import type { Palette } from './palette';
 import { BRICK_L, BRICK_W, GOAL_DEPTH, TILE } from './shapes';
 import { brickGeometry, cubeGeometry, halfGeometry, splitFaceGeometry } from './brickGeometry';
+import { type FaceDecal, FaceKit, type FaceMood } from './faces';
+import type { Fx } from './fx';
+import { type SkinMaterials, restAlpha, skinMaterials } from './skins';
 
 export const ROLL_S = 0.17;
 export const STEP_S = 0.13;
@@ -33,6 +39,27 @@ const FALL_STRETCH = 1.2;
 /** The goal shaft slows the slide a little (friction on the walls). */
 const SINK_ACCEL = G * 0.45;
 
+/** Ice: cruising speed (units/s), the speed a slide starts at, and how fast it picks up (1/s). */
+const SLIDE_V = 5.6;
+const SLIDE_V0 = 3.4;
+const SLIDE_K = 14;
+/** The last stretch of a slide, where it eases out. The promise resolves as it begins, so the next
+ *  cell (or a fall) can carry the speed on instead of stopping and starting. */
+const SLIDE_TAIL = 0.34;
+/** Lean back while gliding, radians. */
+const SLIDE_LEAN = 0.075;
+/** Distance between puffs of frost. */
+const FROST_EVERY = 0.16;
+/** rad/s: how a piece that runs off the ice pitches forward. */
+const SLIDE_PITCH = 2.4;
+
+/** Idle life: the first lean, the first yawn, and the quiet cycle they repeat on (seconds). */
+const LEAN_AT = 10;
+const YAWN_AT = 25;
+const IDLE_CYCLE = 30;
+const LEAN_S = 6;
+const YAWN_S = 4.2;
+
 interface Pose { pos: THREE.Vector3; quat: THREE.Quaternion }
 interface Carry { v: THREE.Vector3; w: THREE.Vector3 }
 interface Piece {
@@ -43,8 +70,20 @@ interface Piece {
   /** Local size. */
   dims: THREE.Vector3;
   sqTag: string;
+  /** A squash (or a wiggle) is using the inner group. */
+  squashing: boolean;
   mats: () => THREE.ShaderMaterial[];
+  /** Opacity on top of the skin's own. */
+  fade: number;
+  face: FaceDecal;
+  /** Orientation before the move in flight, so a rewind puts the same side of the skin back up. */
+  home: THREE.Quaternion;
+  glide: Glide | null;
+  /** Current lean of a slide, radians (negative = back). */
+  lean: number;
 }
+/** The eased end of a slide: still `rem` short of `target`, moving at `v` along `n`. */
+interface Glide { v: number; rem: number; n: THREE.Vector3; target: THREE.Vector3 }
 interface Tip {
   P: THREE.Vector3; a: THREE.Vector3; n: THREE.Vector3; r0: THREE.Vector3; q0: THREE.Quaternion;
   k2: number; th: number; thd: number; release: number;
@@ -107,6 +146,12 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+const isRest = (q: THREE.Quaternion) =>
+  [q.x, q.y, q.z, q.w].every((c) => SNAPS.some((v) => Math.abs(Math.abs(c) - v) < 0.02));
+
+/** Squared distance from a point to the line through the origin along the unit vector `a`. */
+const perpSq = (r: THREE.Vector3, a: THREE.Vector3) => r.lengthSq() - r.dot(a) ** 2;
+
 /** A small random horizontal spin, so a straight drop doesn't look stiff. */
 function wobble(mag: number) {
   const a = Math.random() * Math.PI * 2;
@@ -123,11 +168,20 @@ export class BrickView {
   private brickP: Piece;
   private cubeP: [Piece, Piece];
   private cubeBodies: [THREE.Mesh, THREE.Mesh];
-  private brickMat: THREE.ShaderMaterial;
-  private activeMat: THREE.ShaderMaterial;
-  private idleMat: THREE.ShaderMaterial;
-  private splitMats: [THREE.ShaderMaterial, THREE.ShaderMaterial];
-  private cubeMats: [THREE.ShaderMaterial, THREE.ShaderMaterial];
+  private brickBody: THREE.Mesh;
+  private cubeFaces: [THREE.Mesh, THREE.Mesh];
+  private look: SkinMaterials;
+  private skin: SkinId;
+  private faces = new FaceKit();
+  private facesOn = true;
+  /** Seconds since anything last moved; idle life waits for this as well as for the player. */
+  private calm = 0;
+  /** The piece idle life is posing right now. */
+  private dozing: Piece | null = null;
+  /** Whether the body was last whole or split (visibility can't say: a fallen piece is hidden). */
+  private whole = true;
+  /** Where the frost of a slide goes; the game sets it. */
+  fx: Fx | null = null;
   private ghost: THREE.Mesh;
   private ghostCube: THREE.Mesh;
   private ghostMat: THREE.MeshBasicMaterial;
@@ -137,54 +191,52 @@ export class BrickView {
   private time = 0;
   private disposables: { dispose(): void }[] = [];
 
-  constructor(p: Palette) {
+  constructor(private readonly palette: Palette, opts: { skin?: SkinId } = {}) {
     this.tag = `brick-${++uidSeq}`;
-    const clay = { grain: 'clay', clip: true } as const;
-    this.brickMat = this.keep(toneMaterial(p.brickTop, p.brickLeft, p.brickRight, clay));
-    this.idleMat = this.keep(toneMaterial(p.brickTop, p.brickLeft, p.brickRight, clay));
-    this.activeMat = this.keep(toneMaterial(p.brickActiveTop, p.brickActiveLeft, p.brickActiveRight, clay));
-    this.cubeMats = [this.activeMat, this.idleMat];
-    // The split face was inside the brick: a little lighter, and rougher (stronger grain).
-    const seam = new THREE.Color(p.brickSeam);
-    const lift = (c: string) => `#${new THREE.Color(c).lerp(seam, 0.35).getHexString()}`;
-    const mkSplit = () => {
-      const m = this.keep(toneMaterial(lift(p.brickTop), lift(p.brickLeft), lift(p.brickRight), clay));
-      if (m.uniforms.uGrainAmt) m.uniforms.uGrainAmt.value = 1.7;
-      return m;
+    this.skin = opts.skin ?? 'terracotta';
+    this.look = skinMaterials(this.skin, palette);
+    const shape = this.look.shape;
+
+    const mkPiece = (o: THREE.Group, inner: THREE.Group, dims: THREE.Vector3, name: string, mats: () => THREE.ShaderMaterial[]): Piece => {
+      o.add(inner);
+      return {
+        o, inner, dims, mats, sqTag: `${this.tag}-sq-${name}`, squashing: false, fade: 1,
+        face: this.faces.add(inner), home: new THREE.Quaternion(), glide: null, lean: 0,
+      };
     };
-    this.splitMats = [mkSplit(), mkSplit()];
 
     const brickInner = new THREE.Group();
-    const body = new THREE.Mesh(this.keep(brickGeometry()), this.brickMat);
-    body.castShadow = true;
-    brickInner.add(body);
+    this.brickBody = new THREE.Mesh(brickGeometry(shape), this.look.whole);
+    this.brickBody.castShadow = true;
+    brickInner.add(this.brickBody);
     this.brick = new THREE.Group();
-    this.brick.add(brickInner);
-    this.brickP = { o: this.brick, inner: brickInner, dims: BRICK_DIMS, sqTag: `${this.tag}-sq-b`, mats: () => [this.brickMat] };
+    this.brickP = mkPiece(this.brick, brickInner, BRICK_DIMS, 'b', () => [this.look.whole]);
 
-    const halfG = this.keep(halfGeometry()), faceG = this.keep(splitFaceGeometry());
-    const mk = (i: 0 | 1): [Piece, THREE.Mesh] => {
-      const m = new THREE.Mesh(halfG, this.cubeMats[i]);
+    const halfG = halfGeometry(shape), faceG = splitFaceGeometry(shape);
+    const mk = (i: 0 | 1): [Piece, THREE.Mesh, THREE.Mesh] => {
+      const m = new THREE.Mesh(halfG, this.look.halves[i]);
       m.castShadow = true;
       m.name = 'cube';
-      const f = new THREE.Mesh(faceG, this.splitMats[i]);
+      const f = new THREE.Mesh(faceG, this.look.splits[i]);
       f.castShadow = true;
       // The top half's split face is its bottom; the bottom half's is its top.
       if (i === 1) m.rotation.x = f.rotation.x = Math.PI;
       const inner = new THREE.Group();
       inner.add(m, f);
       const g = new THREE.Group();
-      g.add(inner);
       g.visible = false;
       g.userData.cube = i;
-      return [{ o: g, inner, dims: CUBE_DIMS, sqTag: `${this.tag}-sq-${i}`, mats: () => [this.cubeMats[i], this.splitMats[i]] }, m];
+      return [mkPiece(g, inner, CUBE_DIMS, String(i), () => [this.look.halves[i], this.look.splits[i]]), m, f];
     };
-    const [c0, m0] = mk(0), [c1, m1] = mk(1);
+    const [c0, m0, f0] = mk(0), [c1, m1, f1] = mk(1);
     this.cubeP = [c0, c1];
     this.cubeBodies = [m0, m1];
+    this.cubeFaces = [f0, f1];
     this.cubes = [c0.o, c1.o];
+    this.look.setActive(0);
+    this.faces.setInk(this.look.ink);
 
-    this.ghostMat = this.keep(new THREE.MeshBasicMaterial({ color: p.ghost, transparent: true, opacity: 0.38, depthWrite: false }));
+    this.ghostMat = this.keep(new THREE.MeshBasicMaterial({ color: palette.ghost, transparent: true, opacity: 0.38, depthWrite: false }));
     this.ghost = new THREE.Mesh(this.keep(brickGeometry()), this.ghostMat);
     this.ghostCube = new THREE.Mesh(this.keep(cubeGeometry()), this.ghostMat);
     this.ghost.visible = this.ghostCube.visible = false;
@@ -206,15 +258,78 @@ export class BrickView {
 
   /** Fades by uniform; the material is only transparent while it is actually see-through, so a
    *  solid brick keeps drawing in the opaque pass. */
-  private setOpacity(mats: THREE.ShaderMaterial[], v: number) {
-    for (const m of mats) {
-      m.uniforms.uOpacity.value = v;
-      m.transparent = v < 0.999;
+  private setOpacity(pcs: readonly Piece[], v: number) {
+    for (const pc of pcs) {
+      pc.fade = v;
+      for (const m of pc.mats()) {
+        const a = v * restAlpha(m);
+        m.uniforms.uOpacity.value = a;
+        m.transparent = a < 0.999;
+      }
     }
   }
 
+  // ---------------------------------------------------------------- skin and faces
+
+  /** Change the skin on the spot: same pose, same fade, even halfway through a move. */
+  setSkin(id: SkinId) {
+    if (id === this.skin) return;
+    const old = this.look;
+    const oldGeo = [this.brickBody.geometry, this.cubeBodies[0].geometry, this.cubeFaces[0].geometry];
+    this.skin = id;
+    const look = (this.look = skinMaterials(id, this.palette));
+    look.time.value = old.time.value;
+    look.whole.clippingPlanes = old.whole.clippingPlanes;
+    this.brickBody.geometry = brickGeometry(look.shape);
+    this.brickBody.material = look.whole;
+    const halfG = halfGeometry(look.shape), faceG = splitFaceGeometry(look.shape);
+    for (const i of [0, 1] as const) {
+      this.cubeBodies[i].geometry = halfG;
+      this.cubeBodies[i].material = look.halves[i];
+      this.cubeFaces[i].geometry = faceG;
+      this.cubeFaces[i].material = look.splits[i];
+    }
+    look.setActive(this.act);
+    this.faces.setInk(look.ink);
+    for (const pc of [this.brickP, ...this.cubeP]) this.setOpacity([pc], pc.fade);
+    old.dispose();
+    for (const g of oldGeo) g.dispose();
+  }
+
+  /** Little faces while falling, yawning and being petted. */
+  setFaces(on: boolean) {
+    this.facesOn = on;
+    if (!on) this.faces.clear();
+  }
+
+  /** Put a face on the side of a piece that looks toward `toward` (default: its top). */
+  private showFace(pc: Piece, mood: FaceMood, seconds = Infinity, toward: THREE.Vector3 = UP) {
+    if (!this.facesOn) return;
+    const screenUp = new THREE.Vector3().crossVectors(depthUniforms.uViewDir.value, camRight.value);
+    pc.face.show(mood, pc.o.quaternion, pc.dims, toward, screenUp, seconds);
+  }
+
+  /** The side that will face the camera a moment into a spin: a face on it can actually be read. */
+  private viewSide(q: THREE.Quaternion, w: THREE.Vector3) {
+    const view = depthUniforms.uViewDir.value;
+    const ang = w.length() * 0.2;
+    const turn = new THREE.Quaternion();
+    if (ang > 1e-6) turn.setFromAxisAngle(w.clone().normalize(), ang);
+    let best = UP, bestScore = -Infinity;
+    for (const i of [0, 1, 2]) {
+      for (const sign of [1, -1]) {
+        const now = new THREE.Vector3().setComponent(i, sign).applyQuaternion(q);
+        const then = now.clone().applyQuaternion(turn);
+        // It has to be visible now too, and the top wins when it's close.
+        const score = then.dot(view) + 0.4 * now.dot(view) + 0.25 * now.y;
+        if (score > bestScore) { bestScore = score; best = now; }
+      }
+    }
+    return best;
+  }
+
   private anim(dur: number, set: (f: number) => void, e: (t: number) => number = ease.linear) {
-    return new Promise<void>((res) => tween(0, 1, dur, set, { ease: e, tag: this.tag, done: res }));
+    return new Promise<void>((res) => tween(0, 1, dur, (f) => { this.calm = 0; set(f); }, { ease: e, tag: this.tag, done: res }));
   }
 
   private wait(s: number) { return this.anim(s, () => {}); }
@@ -226,6 +341,7 @@ export class BrickView {
       const finish = () => { if (!over) { over = true; res(); } };
       tween(0, maxS, maxS, (t) => {
         if (over) return;
+        this.calm = 0;
         const dt = t - last;
         last = t;
         if (tick(dt)) { finish(); cancelTweens(this.tag); }
@@ -234,34 +350,70 @@ export class BrickView {
   }
 
   private stopAll() {
-    for (const s of ['', '-shake', '-pulse0', '-pulse1']) cancelTweens(this.tag + s);
-    for (const pc of [this.brickP, ...this.cubeP]) this.stopSquash(pc);
+    for (const t of ['', '-shake', '-pulse0', '-pulse1']) cancelTweens(this.tag + t);
+    for (const pc of [this.brickP, ...this.cubeP]) this.wake(pc);
+  }
+
+  /** A move is starting: end any squash, idle pose or idle face on the piece at once. */
+  private wake(pc: Piece) {
+    this.calm = 0;
+    if (this.dozing === pc) this.dozing = null;
+    this.stopSquash(pc);
+    const m = pc.face.mood;
+    if (m === 'sleepy' || m === 'happy') pc.face.clear();
   }
 
   /** Snap to a body with no animation. */
   set(body: Body) {
     this.stopAll();
+    this.faces.clear();
     this.carry.clear();
-    this.brickMat.clippingPlanes = [];
+    this.look.whole.clippingPlanes = [];
+    const whole = body.k !== 'C';
+    const poses = body.k === 'C' ? [cubePose(body.a), cubePose(body.b)] : [brickPose(body)];
+    const shown: Piece[] = whole ? [this.brickP] : [...this.cubeP];
     for (const pc of [this.brickP, ...this.cubeP]) {
       pc.o.scale.setScalar(1);
       pc.o.userData.pulse = false;
-      this.setOpacity(pc.mats(), 1);
+      if (!shown.includes(pc)) this.takeGlide(pc);
     }
-    this.brick.visible = body.k !== 'C';
-    this.cubes[0].visible = this.cubes[1].visible = body.k === 'C';
-    if (body.k === 'C') {
-      BrickView.apply(this.cubes[0], cubePose(body.a));
-      BrickView.apply(this.cubes[1], cubePose(body.b));
-      this.setActive(body.act);
-      this.setOpacity([...this.cubeP[0].mats(), ...this.cubeP[1].mats()], 1);
-    } else BrickView.apply(this.brick, brickPose(body));
+    shown.forEach((pc, i) => {
+      const pose = poses[i];
+      // Keep the side of the skin that was up: a patterned skin must not flip when the game snaps
+      // to a pose the piece is already in, or rewinds a fall.
+      if (this.whole === whole) pose.quat.copy(this.restQuat(pc, pose.quat));
+      if (pc.glide && pc.glide.target.distanceTo(pose.pos) < 1e-3) {
+        // Snapping to where a slide is already easing to: let it finish.
+        pc.o.quaternion.copy(pose.quat);
+        pc.o.position.y = pose.pos.y;
+      } else {
+        this.takeGlide(pc);
+        BrickView.apply(pc.o, pose);
+      }
+      pc.home.copy(pose.quat);
+    });
+    this.whole = whole;
+    this.setOpacity([this.brickP, ...this.cubeP], 1);
+    this.brick.visible = whole;
+    this.cubes[0].visible = this.cubes[1].visible = !whole;
+    if (body.k === 'C') this.setActive(body.act);
+  }
+
+  /** The piece's own resting orientation that fits `want` (same long axis), else `want` itself. */
+  private restQuat(pc: Piece, want: THREE.Quaternion) {
+    for (const q of [pc.o.quaternion, pc.home]) {
+      if (!isRest(q)) continue;
+      if (pc !== this.brickP) return snapQuat(q.clone());
+      const a = UP.clone().applyQuaternion(q), b = UP.clone().applyQuaternion(want);
+      if (Math.abs(a.dot(b)) > 0.99) return snapQuat(q.clone());
+    }
+    return want;
   }
 
   setActive(act: 0 | 1) {
     this.act = act;
-    this.cubeMats = act === 0 ? [this.activeMat, this.idleMat] : [this.idleMat, this.activeMat];
-    this.cubeBodies.forEach((m, i) => (m.material = this.cubeMats[i]));
+    this.calm = 0;
+    this.look.setActive(act);
   }
 
   // ---------------------------------------------------------------- rolling
@@ -269,10 +421,13 @@ export class BrickView {
   /** Pivot a piece 90° about its own leading bottom edge, ending exactly at `end`. */
   private pivot(pc: Piece, start: THREE.Vector3, end: THREE.Vector3, d: Dir, dur: number, falling: boolean) {
     const o = pc.o;
-    this.stopSquash(pc);
+    this.wake(pc);
     cancelTweens(`${this.tag}-shake`);
     this.carry.delete(o);
+    // Still easing out of a slide: roll from where it really is (the pivot folds the rest in).
+    if (this.takeGlide(pc)) start = o.position.clone().setY(start.y);
     o.position.copy(start);
+    pc.home.copy(o.quaternion);
     const n = dirVec(d), a = tipAxis(n), angle = Math.PI / 2;
     const e = halfExtent(o.quaternion, pc.dims, n);
     const pivot = new THREE.Vector3(start.x + n.x * e, 0, start.z + n.z * e);
@@ -289,6 +444,7 @@ export class BrickView {
     if (reducedMotion()) dur *= 0.6;
     const q = new THREE.Quaternion(), off = new THREE.Vector3();
     return new Promise<void>((res) => tween(0, 1, dur, (f) => {
+      this.calm = 0;
       q.setFromAxisAngle(a, angle * f);
       o.position.copy(pivot).add(off.copy(off0).applyQuaternion(q)).addScaledVector(fix, f);
       o.quaternion.copy(q).multiply(q0);
@@ -333,20 +489,210 @@ export class BrickView {
   /** Squash along world up and spring back with a hint of stretch; the base stays on the floor. */
   private squash(pc: Piece, amp: number, dur: number) {
     if (reducedMotion()) return;
-    const { idx, sign } = upAxis(pc.o.quaternion);
-    const hh = pc.dims.getComponent(idx) / 2;
-    const inner = pc.inner;
+    this.stopSquash(pc);
+    if (this.dozing === pc) this.dozing = null;
+    amp *= this.look.squish;
+    pc.squashing = true;
     tween(0, 1, dur, (f) => {
-      const s = amp * Math.sin(1.8 * Math.PI * f) * (1 - f) * (1 - f);
-      inner.scale.setScalar(1 + s * 0.5).setComponent(idx, 1 - s);
-      inner.position.set(0, 0, 0).setComponent(idx, -sign * s * hh);
+      this.calm = 0;
+      this.bend(pc, null, 0, -amp * Math.sin(1.8 * Math.PI * f) * (1 - f) * (1 - f));
     }, { ease: ease.linear, tag: pc.sqTag, done: () => this.stopSquash(pc) });
   }
 
   private stopSquash(pc: Piece) {
     cancelTweens(pc.sqTag);
+    pc.squashing = false;
+    pc.lean = 0;
     pc.inner.scale.setScalar(1);
     pc.inner.position.set(0, 0, 0);
+    pc.inner.quaternion.identity();
+  }
+
+  /**
+   * Pose the inner group only: stretch by `k` along world up (negative squashes) with the base on
+   * the floor, then lean by `th` toward `n` about the bottom edge on that side, so no corner ever
+   * digs into the tile.
+   */
+  private bend(pc: Piece, n: THREE.Vector3 | null, th: number, k: number) {
+    const q = pc.o.quaternion, inner = pc.inner;
+    const { idx, sign } = upAxis(q);
+    const hh = pc.dims.getComponent(idx) / 2;
+    inner.scale.setScalar(1 - k * 0.5).setComponent(idx, 1 + k);
+    inner.position.set(0, 0, 0).setComponent(idx, sign * k * hh);
+    if (!n || Math.abs(th) < 1e-6) { inner.quaternion.identity(); return; }
+    const back = q.clone().invert();
+    const toward = n.clone().multiplyScalar(Math.sign(th));
+    const edge = toward.clone().multiplyScalar(halfExtent(q, pc.dims, toward)).setY(-hh).applyQuaternion(back);
+    inner.quaternion.setFromAxisAngle(tipAxis(toward).applyQuaternion(back), Math.abs(th));
+    inner.position.sub(edge).applyQuaternion(inner.quaternion).add(edge);
+  }
+
+  // ---------------------------------------------------------------- sliding on ice
+
+  /** Stop the eased end of a slide where it is and hand over its speed (0 if there was none). */
+  private takeGlide(pc: Piece): number {
+    const g = pc.glide;
+    if (!g) return 0;
+    cancelTweens(`${pc.sqTag}-glide`);
+    pc.glide = null;
+    return g.v;
+  }
+
+  /**
+   * Glide one cell over ice, leaning back a little. Resolves just before the piece comes to rest:
+   * calling `slide` again at once keeps the speed, a `fall` shoots off the edge with it, and with
+   * neither the piece eases to a stop on its own.
+   */
+  async slide(who: 'brick' | 0 | 1, from: Brick | Cell, to: Brick | Cell, d: Dir): Promise<void> {
+    this.hideGhost();
+    const pc = this.piece(who), o = pc.o, n = dirVec(d);
+    const at = (b: Brick | Cell) => ('k' in b ? brickPose(b) : cubePose(b)).pos;
+    const start = at(from), target = at(to);
+    const chained = pc.glide !== null && pc.glide.n.dot(n) > 0.9;
+    let v = this.takeGlide(pc);
+    cancelTweens(`${this.tag}-shake`);
+    this.carry.delete(o);
+    this.calm = 0;
+    if (!chained) {
+      // The landing squash of the roll before may still be playing: let it, unlike other moves.
+      if (!pc.squashing) this.wake(pc);
+      pc.home.copy(o.quaternion);
+      v = SLIDE_V0;
+      if (Math.hypot(o.position.x - start.x, o.position.z - start.z) > 0.6) o.position.copy(start);
+    }
+    o.position.y = target.y;
+    const rm = reducedMotion();
+    let rem = target.clone().sub(o.position).dot(n);
+    const total = Math.max(rem, 1e-3);
+    // Whatever it is off its line by melts away along the slide.
+    const off = o.position.clone().addScaledVector(n, rem).sub(target);
+    const stopAt = rm ? 0 : SLIDE_TAIL;
+    // Use up the whole frame even past that point, or every cell boundary would show a hitch.
+    const floor = rm ? 0 : SLIDE_TAIL / 4;
+    const width = halfExtent(o.quaternion, pc.dims, new THREE.Vector3(Math.abs(n.z), 0, Math.abs(n.x)));
+    const behind = halfExtent(o.quaternion, pc.dims, n);
+    let acc = 0, frost = chained ? 0 : FROST_EVERY;
+    await this.loop(1.2, (dt) => {
+      acc += Math.min(dt, 0.1);
+      while (acc >= H && rem > floor) {
+        acc -= H;
+        v += (SLIDE_V - v) * SLIDE_K * H;
+        rem -= v * H;
+        frost += v * H;
+      }
+      o.position.copy(target).addScaledVector(n, -rem).addScaledVector(off, Math.max(0, rem) / total);
+      if (!rm) {
+        pc.lean = damp(pc.lean, -SLIDE_LEAN * (v / SLIDE_V), 12, dt);
+        if (!pc.squashing) this.bend(pc, n, pc.lean, 0);
+      }
+      if (frost >= FROST_EVERY) {
+        frost = 0;
+        this.fx?.frost(o.position.clone().addScaledVector(n, -behind).setY(0), n, width);
+      }
+      return rem <= stopAt;
+    });
+    if (rm) { o.position.copy(target); return; }
+    this.easeOut(pc, n, target, rem, v);
+  }
+
+  /** The end of a slide: steady braking to the target, with a small rock forward as it stops. */
+  private easeOut(pc: Piece, n: THREE.Vector3, target: THREE.Vector3, rem: number, v: number) {
+    const g: Glide = { v, rem, n, target };
+    const lean0 = pc.lean;
+    pc.glide = g;
+    // Braking evenly from v to 0 over `rem` takes 2·rem / v.
+    tween(0, 1, (2 * rem) / v, (f) => {
+      this.calm = 0;
+      g.rem = rem * (1 - f) * (1 - f);
+      g.v = v * (1 - f);
+      // x and z only: a sink into the goal may already be moving it down.
+      pc.o.position.x = target.x - n.x * g.rem;
+      pc.o.position.z = target.z - n.z * g.rem;
+      pc.lean = lean0 * (1 - f) * (1 - f) + 0.4 * SLIDE_LEAN * Math.sin(Math.PI * f) * f;
+      if (!pc.squashing) this.bend(pc, n, pc.lean, 0);
+    }, {
+      ease: ease.linear,
+      tag: `${pc.sqTag}-glide`,
+      done: () => {
+        if (pc.glide === g) pc.glide = null;
+        if (!pc.squashing) this.stopSquash(pc);
+      },
+    });
+  }
+
+  /** A fall follows the slide: run out the last stretch at full speed instead of braking. */
+  private async runOut(pc: Piece, g: Glide): Promise<THREE.Vector3> {
+    const v = Math.max(this.takeGlide(pc), SLIDE_V0);
+    let rem = g.rem;
+    await this.loop(0.4, (dt) => {
+      rem = Math.max(0, rem - v * dt);
+      pc.o.position.x = g.target.x - g.n.x * rem;
+      pc.o.position.z = g.target.z - g.n.z * rem;
+      pc.lean = damp(pc.lean, 0, 14, dt);
+      if (!pc.squashing) this.bend(pc, g.n, pc.lean, 0);
+      return rem <= 0;
+    });
+    if (!pc.squashing) this.stopSquash(pc);
+    return g.n.clone().multiplyScalar(v);
+  }
+
+  // ---------------------------------------------------------------- idle life
+
+  /**
+   * Call every frame with the seconds since the player's last input. A slight lean at 10 s, a slow
+   * yawn at 25 s, then both again every half minute. It poses only the inner group, waits until
+   * nothing else has moved for as long, and any move ends it at once.
+   */
+  idle(seconds: number) {
+    const t = Math.min(seconds, this.calm);
+    const pc = this.brick.visible ? this.brickP : this.cubes[this.act].visible ? this.cubeP[this.act] : null;
+    const awake = !pc || t < LEAN_AT || reducedMotion();
+    if (this.dozing && (awake || this.dozing !== pc)) {
+      this.stopSquash(this.dozing);
+      this.dozing = null;
+    }
+    if (!pc || awake || pc.squashing || pc.glide) return;
+    const u = (t - LEAN_AT) % IDLE_CYCLE, round = Math.floor((t - LEAN_AT) / IDLE_CYCLE);
+    const y = u - (YAWN_AT - LEAN_AT);
+    // Lean over the long side of a lying brick, one way and then the other.
+    const long = UP.clone().applyQuaternion(pc.o.quaternion);
+    const n = pc === this.brickP && Math.abs(long.x) > 0.7 ? AXIS_Z : AXIS_X;
+    const side = round % 2 === 0 ? 1 : -1;
+    if (u < LEAN_S) {
+      this.dozing = pc;
+      this.bend(pc, n, side * 0.04 * smooth(0, 1.5, u) * (1 - smooth(LEAN_S - 1.5, LEAN_S, u)), 0);
+    } else if (y >= 0 && y < YAWN_S) {
+      this.dozing = pc;
+      // Crouch a little, stretch up tall and hold, then sag back with a tiny sigh.
+      const k = -0.035 * smooth(0, 0.6, y) * (1 - smooth(0.6, 1.1, y))
+        + 0.075 * smooth(0.8, 2, y) * (1 - smooth(2.6, 3.3, y))
+        - 0.02 * smooth(3, 3.4, y) * (1 - smooth(3.4, YAWN_S, y));
+      const sway = 0.022 * smooth(0.9, 2, y) * (1 - smooth(2.5, 3.4, y));
+      this.bend(pc, n, -side * sway, k);
+      // Renewed every frame, so it fades by itself when the yawn ends or is cut short.
+      if (y > 0.3 && y < 3.5) this.showFace(pc, 'sleepy', 0.25);
+    } else if (this.dozing) {
+      this.stopSquash(pc);
+      this.dozing = null;
+    }
+  }
+
+  /** Petted: a happy little wiggle. */
+  wiggle() {
+    const pc = this.brick.visible ? this.brickP : this.cubeP[this.act];
+    // Never over a move: it would fight the roll or the slide it belongs to.
+    if (!pc.o.visible || pc.fade < 1 || pc.glide || (this.calm < 0.05 && !pc.squashing)) return;
+    this.wake(pc);
+    this.showFace(pc, 'happy', 0.9);
+    if (reducedMotion()) return;
+    pc.squashing = true;
+    const n = cardinal(camRight.value.x, camRight.value.z);
+    const give = 0.6 + 0.4 * this.look.squish;
+    tween(0, 1, 0.62, (f) => {
+      this.calm = 0;
+      const out = (1 - f) * (1 - f);
+      this.bend(pc, n, 0.085 * give * Math.sin(Math.PI * 5 * f) * out, 0.035 * give * Math.sin(Math.PI * 3 * f) * out);
+    }, { ease: ease.linear, tag: pc.sqTag, done: () => this.stopSquash(pc) });
   }
 
   // ---------------------------------------------------------------- falling
@@ -372,6 +718,9 @@ export class BrickView {
     const pc = this.piece(who);
     const carry = this.carry.get(pc.o);
     this.carry.delete(pc.o);
+    if (this.dozing === pc) this.wake(pc);
+    // Off the ice: the fall starts at the speed the slide had.
+    const ran = pc.glide ? await this.runOut(pc, pc.glide) : null;
     if (reducedMotion()) return this.fadeAway(pc);
     if (reason === 'crack') {
       // The glass breaks first (the board throws the shards), then the brick drops through.
@@ -380,11 +729,18 @@ export class BrickView {
     }
     const v = reason === 'edge' && carry ? carry.v.clone() : new THREE.Vector3();
     const w = reason === 'edge' && carry ? carry.w.clone() : new THREE.Vector3();
+    if (ran && reason === 'edge' && (who !== 'brick' || held.length !== 1)) {
+      // Nothing left under it: it flies on and pitches forward as it drops.
+      v.copy(ran);
+      w.copy(tipAxis(ran)).multiplyScalar(SLIDE_PITCH);
+      return this.flight(pc, v, w);
+    }
     const tip = this.tipFor(who, pc, d, held, w);
     if (tip) {
       // Momentum that doesn't point over the edge is lost on landing: it lands with a thud first.
       if (who === 'brick' && carry && carry.w.length() > 2 && carry.w.dot(tip.a) < KICK) this.squash(pc, 0.06, 0.22);
-      await this.tipOver(pc, tip, v, w);
+      this.showFace(pc, 'tip');
+      await this.tipOver(pc, tip, v, w, ran && reason === 'edge' ? Math.max(0, ran.dot(tip.n)) : 0);
     } else if (v.lengthSq() + w.lengthSq() < 1e-6) w.copy(wobble(0.35));
     return this.flight(pc, v, w);
   }
@@ -420,27 +776,41 @@ export class BrickView {
     return { P, a, n, r0, q0: o.quaternion.clone(), k2, th: 0, thd: Math.max(w.dot(a), KICK), release };
   }
 
-  /** Rotate about the pivot edge with θ'' = τ / (m k²), then hand linear and angular velocity on. */
-  private tipOver(pc: Piece, t: Tip, v: THREE.Vector3, w: THREE.Vector3) {
+  /**
+   * Rotate about the pivot edge with θ'' = τ / (m k²), then hand linear and angular velocity on.
+   * Coming off ice (`glide` > 0) the body also keeps slipping over the edge while it turns.
+   */
+  private tipOver(pc: Piece, t: Tip, v: THREE.Vector3, w: THREE.Vector3, glide = 0) {
     const o = pc.o;
-    const q = new THREE.Quaternion(), r = new THREE.Vector3();
+    const q = new THREE.Quaternion(), r = new THREE.Vector3(), r0 = t.r0.clone();
+    // k² about the body's own centre; the edge's share grows as it slips out.
+    const own = t.k2 - perpSq(t.r0, t.a);
+    const reach = halfExtent(t.q0, pc.dims, t.n);
     let acc = 0, released = false;
     return this.loop(1.6, (dt) => {
       acc += Math.min(dt, 0.1);
       while (acc >= H && !released) {
         acc -= H;
-        r.copy(t.r0).applyAxisAngle(t.a, t.th);
+        let k2 = t.k2;
+        if (glide > 0) {
+          r0.addScaledVector(t.n, glide * H);
+          k2 = own + perpSq(r0, t.a);
+        }
+        r.copy(r0).applyAxisAngle(t.a, t.th);
         // Torque of gravity about the edge: ((r × g) · a) with g = (0, -G, 0).
-        t.thd += ((G * (r.z * t.a.x - r.x * t.a.z)) / t.k2) * H;
+        t.thd += ((G * (r.z * t.a.x - r.x * t.a.z)) / k2) * H;
         t.th += t.thd * H;
         if (t.th >= t.release && r.dot(t.n) > 0) released = true;
+        // Slipped clean off before turning that far.
+        if (glide > 0 && r0.dot(t.n) >= reach) released = true;
       }
-      r.copy(t.r0).applyAxisAngle(t.a, t.th);
+      r.copy(r0).applyAxisAngle(t.a, t.th);
       o.position.copy(t.P).add(r);
       o.quaternion.copy(q.setFromAxisAngle(t.a, t.th)).multiply(t.q0);
       if (released) {
         w.copy(t.a).multiplyScalar(t.thd);
         v.crossVectors(w, r);
+        if (glide > 0) v.addScaledVector(t.n.clone().applyAxisAngle(t.a, t.th), glide);
       }
       return released;
     });
@@ -448,7 +818,8 @@ export class BrickView {
 
   /** Free flight under gravity until out of view, fading near the end. */
   private flight(pc: Piece, v: THREE.Vector3, w: THREE.Vector3) {
-    const o = pc.o, mats = pc.mats();
+    const o = pc.o;
+    this.showFace(pc, 'free', Infinity, this.viewSide(o.quaternion, w));
     const side = Math.hypot(v.x, v.z);
     if (side > DRIFT_CAP) {
       const s = DRIFT_CAP / side;
@@ -472,7 +843,7 @@ export class BrickView {
       }
       o.quaternion.normalize();
       const y = o.position.y;
-      this.setOpacity(mats, 1 - smooth(FADE_FROM_Y, FALL_END_Y, y));
+      this.setOpacity([pc], 1 - smooth(FADE_FROM_Y, FALL_END_Y, y));
       if (y > FALL_END_Y) return false;
       o.visible = false;
       return true;
@@ -481,10 +852,11 @@ export class BrickView {
 
   /** Reduced motion: a short sink and fade instead of a tumble. */
   private fadeAway(pc: Piece) {
-    const o = pc.o, y0 = o.position.y, mats = pc.mats();
+    const o = pc.o, y0 = o.position.y;
+    this.showFace(pc, 'free');
     return this.anim(0.35, (f) => {
       o.position.y = y0 - 0.6 * f;
-      this.setOpacity(mats, 1 - f);
+      this.setOpacity([pc], 1 - f);
     }, easeInQuad).then(() => { o.visible = false; });
   }
 
@@ -492,17 +864,16 @@ export class BrickView {
   async settle(body: Body) {
     this.set(body);
     const pcs = body.k === 'C' ? [this.cubeP[0], this.cubeP[1]] : [this.brickP];
-    const mats = pcs.flatMap((pc) => pc.mats());
     const ys = pcs.map((pc) => pc.o.position.y);
     const rm = reducedMotion();
     const lift = rm ? 0 : 0.9;
-    this.setOpacity(mats, 0);
+    this.setOpacity(pcs, 0);
     await this.anim(rm ? 0.25 : 0.36, (f) => {
       const drop = ease.inOutSine(f);
       pcs.forEach((pc, i) => { pc.o.position.y = ys[i] + lift * (1 - drop); });
-      this.setOpacity(mats, Math.min(1, f * 2.2));
+      this.setOpacity(pcs, Math.min(1, f * 2.2));
     });
-    this.setOpacity(mats, 1);
+    this.setOpacity(pcs, 1);
     for (const pc of pcs) this.squash(pc, 0.035, 0.18);
   }
 
@@ -512,6 +883,7 @@ export class BrickView {
   async split(from: Brick, a: Cell, b: Cell) {
     this.hideGhost();
     this.carry.clear();
+    this.wake(this.brickP);
     const rm = reducedMotion();
     if (!rm) {
       // A short shiver down the brick before it parts.
@@ -519,7 +891,9 @@ export class BrickView {
       await this.wait(0.07);
     }
     this.stopSquash(this.brickP);
+    this.takeGlide(this.brickP);
     this.brick.visible = false;
+    this.whole = false;
     const fx = from.x, fz = from.y;
     // The top half goes to a, the bottom half to b.
     const starts = [new THREE.Vector3(fx, BRICK_L - BRICK_W / 2, fz), new THREE.Vector3(fx, BRICK_W / 2, fz)];
@@ -527,12 +901,14 @@ export class BrickView {
     const axes = [a, b].map((c) => tipAxis(cardinal(c[0] - fx, c[1] - fz)));
     this.setActive(0);
     this.cubeP.forEach((pc, i) => {
-      this.stopSquash(pc);
+      this.wake(pc);
+      this.takeGlide(pc);
+      pc.face.clear();
       pc.o.visible = true;
       pc.o.position.copy(starts[i]);
       pc.o.quaternion.identity();
       pc.o.scale.setScalar(1);
-      this.setOpacity(pc.mats(), 1);
+      this.setOpacity([pc], 1);
     });
     // Crack open: the halves part at the middle and lean away from each other.
     const opened = starts.map((s, i) => s.clone().setY(s.y + (i === 0 ? 0.09 : 0)));
@@ -554,6 +930,7 @@ export class BrickView {
     this.cubeP.forEach((pc, i) => {
       pc.o.position.copy(ends[i]);
       pc.o.quaternion.copy(qEnd[i]);
+      pc.home.copy(qEnd[i]);
       this.squash(pc, 0.04, 0.18);
     });
   }
@@ -562,6 +939,12 @@ export class BrickView {
   async rejoin(to: Brick) {
     this.hideGhost();
     const pose = brickPose(to);
+    for (const pc of this.cubeP) {
+      // A cube that slid into place may still be easing to a stop.
+      if (pc.glide) pc.o.position.copy(pc.glide.target);
+      this.takeGlide(pc);
+      this.wake(pc);
+    }
     if (!reducedMotion()) {
       // Close the small gap between the cubes, accelerating into contact.
       const ps = this.cubes.map((c) => c.position.clone());
@@ -578,8 +961,10 @@ export class BrickView {
     cancelTweens(`${this.tag}-pulse0`);
     cancelTweens(`${this.tag}-pulse1`);
     this.brick.visible = true;
-    this.setOpacity(this.brickP.mats(), 1);
+    this.whole = true;
+    this.setOpacity([this.brickP], 1);
     BrickView.apply(this.brick, pose);
+    this.brickP.home.copy(pose.quat);
     this.squash(this.brickP, 0.06, 0.26);
     await this.wait(0.1);
   }
@@ -595,8 +980,8 @@ export class BrickView {
   async sinkIntoGoal() {
     this.hideGhost();
     const pc = this.brickP, o = this.brick;
-    this.stopSquash(pc);
-    this.brickMat.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), GOAL_DEPTH - 0.01)];
+    this.wake(pc);
+    this.look.whole.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), GOAL_DEPTH - 0.01)];
     const rm = reducedMotion();
     if (!rm) {
       this.squash(pc, 0.03, 0.16);
@@ -629,6 +1014,8 @@ export class BrickView {
   /** A refused move: a small shake of the active cube. */
   shake(cube: 0 | 1, d: Dir) {
     const c = this.cubes[cube];
+    this.wake(this.cubeP[cube]);
+    this.takeGlide(this.cubeP[cube]);
     // Cubes rest on cell centres, so rounding finds the rest spot even mid-shake.
     const x0 = Math.round(c.position.x), z0 = Math.round(c.position.z);
     const [dx, dz] = DELTA[d];
@@ -642,6 +1029,7 @@ export class BrickView {
   /** Pulse a cube (hint: switch to this one). */
   pulse(cube: 0 | 1) {
     const c = this.cubes[cube];
+    this.calm = 0;
     c.userData.pulse = true;
     tween(0, 1, 0.9, (f) => c.scale.setScalar(1 + 0.08 * Math.sin(Math.PI * 3 * f) * (1 - f)), {
       ease: ease.linear, tag: `${this.tag}-pulse${cube}`, done: () => { c.userData.pulse = false; },
@@ -680,6 +1068,9 @@ export class BrickView {
 
   update(dt: number) {
     this.time += dt;
+    this.calm += dt;
+    if (!reducedMotion()) this.look.time.value += dt;
+    for (const pc of [this.brickP, ...this.cubeP]) pc.face.update(dt, pc.fade);
     // The active cube breathes, very slightly.
     if (this.cubes[0].visible && !reducedMotion()) {
       const s = 1 + 0.018 * Math.sin(this.time * 2.4);
@@ -690,7 +1081,11 @@ export class BrickView {
 
   dispose() {
     this.stopAll();
+    for (const pc of [this.brickP, ...this.cubeP]) this.takeGlide(pc);
     this.group.removeFromParent();
+    this.look.dispose();
+    this.faces.dispose();
+    for (const m of [this.brickBody, this.cubeBodies[0], this.cubeFaces[0]]) m.geometry.dispose();
     for (const d of this.disposables) d.dispose();
   }
 }

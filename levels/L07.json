@@ -4,8 +4,8 @@
   "caption": "Roll onto a plate to slide its bridge in.",
   "map": [
     "S##AA#G",
-    ".#o....",
-    ".##...."
+    "##o....",
+    "###...."
   ],
   "legend": {
     "A": {

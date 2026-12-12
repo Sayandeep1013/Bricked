@@ -32,9 +32,24 @@ export const lookUniforms = {
   uContact: { value: 0.1 },
   /** Faint light line along the top of side faces (0 turns it off). */
   uRim: { value: 0.05 },
+  /** Light (linear) added along the top edges of stone, sand and ice tiles; black on light themes. */
+  uEdgeLight: { value: new THREE.Color(0, 0, 0) },
 };
 
-export type Grain = 'none' | 'stone' | 'clay' | 'glass' | 'plate' | 'beam' | 'metal';
+/**
+ * Points the shared look at a theme: haze colour, shadow tint and edge light. Board calls it when it
+ * is built and the backdrop calls it whenever it is drawn, so two live stages (the game and a demo)
+ * each keep their own theme.
+ */
+export function applyTheme(p: Palette) {
+  const l = p.look;
+  depthUniforms.uBg.value.set(p.bgTop);
+  depthUniforms.uShadowTint.value.setRGB(l.shadow[0], l.shadow[1], l.shadow[2]);
+  lookUniforms.uRim.value = l.rim;
+  lookUniforms.uEdgeLight.value.set(l.edge).multiplyScalar(l.edgeAmt);
+}
+
+export type Grain = 'none' | 'stone' | 'clay' | 'glass' | 'plate' | 'beam' | 'metal' | 'sand' | 'ice';
 
 export interface ToneOptions {
   /** Makes the material transparent (and stops depth writes). */
@@ -43,9 +58,13 @@ export interface ToneOptions {
   grain?: Grain;
   /** Lets `material.clippingPlanes` work (also clips the shadow). */
   clip?: boolean;
+  /** For loose sandstone chunks: the grain rides in object space and the tile-only cracks are off. */
+  loose?: boolean;
+  /** Colour of the light gliding over 'ice'. */
+  glint?: string;
 }
 
-const GRAIN_ID: Record<Grain, number> = { none: 0, stone: 1, clay: 2, glass: 3, plate: 4, beam: 5, metal: 6 };
+const GRAIN_ID: Record<Grain, number> = { none: 0, stone: 1, clay: 2, glass: 3, plate: 4, beam: 5, metal: 6, sand: 7, ice: 8 };
 /** Grains laid out relative to the mesh's own bounding box (centre, long axis, edges). */
 const BOX_GRAINS: ReadonlySet<Grain> = new Set<Grain>(['glass', 'plate', 'beam', 'metal']);
 
@@ -88,6 +107,13 @@ const TONE_FRAG = /* glsl */ `
   uniform vec3 uLightDir, uBoxMin, uBoxMax;
   uniform float uOpacity, uDepthShift, uDepthNear, uDepthFar, uTintStrength;
   uniform float uGrainAmt, uAo, uContact, uRim, uTime;
+  uniform vec3 uEdgeLight;
+  #if GRAIN == 7
+  uniform float uStress;
+  #elif GRAIN == 8
+  uniform vec3 uGlint;
+  uniform float uGlintT;
+  #endif
   varying vec3 vN;
   varying vec3 vW;
   varying vec3 vO;
@@ -167,6 +193,28 @@ const TONE_FRAG = /* glsl */ `
     float spec = pow(max(dot(n, h), 0.0), 8.0) * (0.6 + 0.8 * mix(0.5, raw, gDetail(q, 35.0)));
     float sheen = 0.5 + 0.5 * sin(dot(vW, vec3(1.7, 0.9, -1.7)) * 2.0 - uTime * 0.5);
     g = vec3(brush * 0.09 + spec * 0.12 + sheen * 0.04 - 0.05);
+  #elif GRAIN == 7
+    // Sandstone: coarse grit in two sizes, and the sediment's bands showing on the sides.
+    #ifdef LOOSE
+    vec3 q = vO + 3.0;
+    float tileVar = 0.0;
+    #else
+    vec2 cell = floor(vW.xz - vO.xz + 0.5);
+    vec3 q = vec3(vO.x + cell.x, vO.y, vO.z + cell.y);
+    float tileVar = (gHash(vec3(cell, 8.1)) - 0.5) * 0.08;
+    #endif
+    float mott = (gFbm(q * 1.7) - 0.5) * 0.22;
+    float grit = (gNoise(q * 13.0) - 0.5) * 0.14 * gDetail(q, 13.0);
+    float fine = (gNoise(q * 30.0) - 0.5) * 0.2 * gDetail(q, 30.0);
+    float pit = gPores(q * 8.0, 0.3, 0.2) * gDetail(q, 16.0);
+    float band = (gNoise(vec3(q.x * 0.9, q.y * 15.0, q.z * 0.9)) - 0.5) * 0.34 * isSide * gDetail(q, 15.0);
+    g = vec3(tileVar + mott + grit + fine + band - pit * 0.12);
+    g += vec3(0.03, 0.0, -0.04) * mott * 2.0;
+  #elif GRAIN == 8
+    // Ice: clouds deep in the slab; the surface itself is smooth.
+    vec3 q = vec3(vW.x, vO.y, vW.z);
+    float cloud = gFbm(q * vec3(1.3, 3.0, 1.3) + 6.0) - 0.5;
+    g = vec3(0.05, 0.02, -0.01) * cloud * 3.0;
   #endif
     return g;
   }
@@ -182,12 +230,53 @@ const TONE_FRAG = /* glsl */ `
   #if GRAIN > 0
     c *= 1.0 + toneGrain(n, isTop, isSide) * uGrainAmt;
   #endif
+    vec2 face = vFace;
+  #if GRAIN == 7 && !defined(LOOSE)
+    // Crack ribbons are merged into the slab, marked on its top by vFace.y: 1 = a hairline that
+    // always shows, 2 = one that opens only under weight. vFace.x runs across the ribbon.
+    float ribbon = isTop * step(0.5, vFace.y);
+    float hidden = step(1.5, vFace.y);
+    float load = min(uStress, 1.0);
+    float open = mix(mix(0.36, 0.0, hidden), 0.85, load);
+    float soft = max(fwidth(vFace.x), 0.12);
+    float crack = (1.0 - smoothstep(open - soft, open + soft, abs(vFace.x))) * smoothstep(0.0, 0.2, open);
+    c *= 1.0 - ribbon * crack * min(0.8, 0.34 + 0.3 * uStress);
+    face *= 1.0 - ribbon;
+    // The ledges of the lower courses sit in the shade of the block above.
+    c *= 1.0 - 0.14 * isTop * step(vO.y, -0.02);
+  #endif
     // Solidity: a bevel glint along top edges, a faint rim along the top of side faces.
-    c = mix(c, min(c * 1.06 + 0.035, vec3(1.0)), smoothstep(0.78, 0.96, abs(vFace.x)) * isTop);
-    c *= 1.0 + uRim * (1.0 - smoothstep(0.0, 0.08, vFace.y)) * isSide;
+    c = mix(c, min(c * 1.06 + 0.035, vec3(1.0)), smoothstep(0.78, 0.96, abs(face.x)) * isTop);
+    c *= 1.0 + uRim * (1.0 - smoothstep(0.0, 0.08, face.y)) * isSide;
+  #if GRAIN == 1 || GRAIN == 8 || (GRAIN == 7 && !defined(LOOSE))
+    // 0 at the tile's centre, 1 at its border (tiles are modelled around their own origin).
+    float border = max(abs(vO.x), abs(vO.z)) / 0.48;
+    c += uEdgeLight * smoothstep(0.82, 0.99, border) * isTop;
+  #endif
+  #if GRAIN == 8
+    // A polished chamfer all round: a bright line, with a thin darker one inside it for thickness.
+    float inner = smoothstep(0.78, 0.84, border) * (1.0 - smoothstep(0.86, 0.9, border));
+    c = mix(c, uLeft, 0.35 * inner * isTop);
+    c = mix(c, uGlint, 0.6 * smoothstep(0.88, 0.95, border) * isTop);
+    c = mix(c, uGlint, 0.35 * (1.0 - smoothstep(0.03, 0.14, face.y)) * isSide);
+    // Faint skate scratches, two crossing families, broken up so they never read as a grid.
+    vec2 sp = vec2(vW.x * 0.94 + vW.z * 0.34, vW.z * 0.94 - vW.x * 0.34);
+    float s1 = gNoise(vec3(sp.x * 0.8, sp.y * 6.0, 4.0));
+    float s2 = gNoise(vec3(sp.y * 0.7 + sp.x * 0.5, sp.x * 5.0 - sp.y * 1.5, 9.0));
+    float l1 = 1.0 - smoothstep(0.4, 1.4, abs(s1 - 0.5) / max(fwidth(s1), 1e-4));
+    float l2 = 1.0 - smoothstep(0.4, 1.4, abs(s2 - 0.5) / max(fwidth(s2), 1e-4));
+    float patchy = smoothstep(0.5, 0.72, gNoise(vec3(vW.xz * 2.1, 2.0)));
+    c = mix(c, uGlint, 0.4 * max(l1, l2) * patchy * gDetail(vW, 7.0) * isTop);
+    // One soft reflection gliding over the whole field (world space, so it crosses tile to tile),
+    // with a thin companion line: the shine is what says "slippery".
+    float along = vW.x * 0.8 - vW.z * 0.45 + vW.y * 0.6 + 0.12 * gNoise(vW * 1.6);
+    float sweep = (fract((along - uGlintT * 0.5) / 5.0) - 0.5) * 5.0;
+    float shine = exp(-sweep * sweep * 9.0) + 0.6 * exp(-(sweep - 0.62) * (sweep - 0.62) * 160.0);
+    c = mix(c, uGlint, min(0.75, 0.62 * shine) * (isTop + 0.45 * isSide));
+  #endif
     // Ambient occlusion: side faces darken toward their base, mostly in the lower half; and any
     // face just above the tile tops darkens, so a resting brick or plate sits on the board.
-    float ao = 0.07 * vFace.y + 0.11 * smoothstep(0.45, 1.0, vFace.y);
+    float ao = 0.07 * face.y + 0.11 * smoothstep(0.45, 1.0, face.y);
     float contact = (1.0 - smoothstep(0.0, 0.22, vW.y)) * smoothstep(0.0, 0.015, vW.y) * (1.0 - isTop);
     c *= max(0.0, 1.0 - uAo * ao - uContact * contact);
     // Soft warm shadow from the level light.
@@ -229,16 +318,19 @@ function trackBox(m: THREE.ShaderMaterial) {
  * - a slight fade toward the background with depth. `uDepthShift` lets a joined piece borrow its
  *   partner's depth so a perceptual seam never shows a colour step.
  * Per-material uniforms: uTop, uLeft, uRight, uOpacity, uDepthShift, uGrainAmt (grain strength,
- * default 1; e.g. 1.6 for a rougher split face), uBoxMin/uBoxMax (kept automatically).
+ * default 1; e.g. 1.6 for a rougher split face), uBoxMin/uBoxMax (kept automatically); 'sand' adds
+ * uStress (0 = at rest, 1 = under a piece, above 1 = giving way), 'ice' adds uGlintT (seconds).
  */
 export function toneMaterial(top: string, left: string, right: string, opts: ToneOptions = {}): THREE.ShaderMaterial {
   const grain = opts.grain ?? 'none';
+  const defines: Record<string, number> = { GRAIN: GRAIN_ID[grain] };
+  if (opts.loose) defines.LOOSE = 1;
   const m = new THREE.ShaderMaterial({
     lights: true,
     clipping: opts.clip === true,
     transparent: opts.opacity !== undefined,
     depthWrite: opts.opacity === undefined,
-    defines: { GRAIN: GRAIN_ID[grain] },
+    defines,
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
       uTop: { value: new THREE.Color(top) },
@@ -250,6 +342,8 @@ export function toneMaterial(top: string, left: string, right: string, opts: Ton
       uGrainAmt: { value: 1 },
       uBoxMin: { value: new THREE.Vector3(-0.5, -0.5, -0.5) },
       uBoxMax: { value: new THREE.Vector3(0.5, 0.5, 0.5) },
+      ...(grain === 'sand' ? { uStress: { value: 0 } } : null),
+      ...(grain === 'ice' ? { uGlint: { value: new THREE.Color(opts.glint ?? '#FFFFFF') }, uGlintT: { value: 0 } } : null),
       ...depthUniforms,
       ...lookUniforms,
     },
@@ -263,7 +357,7 @@ export function toneMaterial(top: string, left: string, right: string, opts: Ton
 }
 
 /** Uniforms each variant keeps for itself; everything else stays shared with the base. */
-const OWN_UNIFORMS = ['uDepthShift', 'uBoxMin', 'uBoxMax'];
+const OWN_UNIFORMS = ['uDepthShift', 'uBoxMin', 'uBoxMax', 'uStress'];
 
 /** A copy of a tone material with its own depth shift (other uniforms stay shared by reference). */
 export function toneVariant(base: THREE.ShaderMaterial) {
@@ -285,8 +379,8 @@ export function backgroundMesh(p: Palette) {
       uBot: { value: new THREE.Color(p.bgBottom) },
       uWarm: { value: new THREE.Color(p.glow) },
       uTime: { value: 0 },
-      uVig: { value: 0.14 },
-      uGlow: { value: 0.09 },
+      uVig: { value: p.look.vignette },
+      uGlow: { value: p.look.pool },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -315,6 +409,8 @@ export function backgroundMesh(p: Palette) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = -1000;
+  // Drawn first in its scene, so every tone material after it picks up this theme.
+  mesh.onBeforeRender = () => applyTheme(p);
   return mesh;
 }
 
