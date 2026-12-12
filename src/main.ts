@@ -52,7 +52,7 @@ import { HOUSE_COUNT, streetFor } from './render/street';
 import { hurryMedals, showMedals } from './ui/ceremony';
 import { showGift } from './ui/gift';
 import { hurryMoment } from './ui/moment';
-import { type Gift, giftsBetween } from './core/rewards';
+import { GIFTS, type Gift, giftsBetween } from './core/rewards';
 import { chapterDone as showChapterDone, playEnding } from './ui/ending';
 import { Home, type HomeInfo, NamePrompt } from './ui/home';
 import { CHAPTER_DONE, fallNote, greeting, resultNote, resultTitle, smallTalk } from './ui/words';
@@ -647,6 +647,13 @@ async function main() {
     toasts.push({ title: 'Welcome back', text: 'Everything came with you: your medals, levels and settings.' });
   }
 
+  /** Medals from before there were gifts for them: say once that the wardrobe has filled up. */
+  function greetWardrobe() {
+    const KEY = 'bricked.gifts.told', late = GIFTS.filter((g) => g.medals <= medalCount(progress) && g.medals >= 30 && g.id !== 'gold').length;
+    try { if (localStorage.getItem(KEY)) return; localStorage.setItem(KEY, '1'); } catch { return; }
+    if (late && !firstVisitHere) toasts.push({ title: late > 1 ? `${late} gifts were waiting` : 'A gift was waiting', text: 'You earned the medals long ago. It’s all in the Wardrobe.' });
+  }
+
   // ---------------------------------------------------------------- updates (GAME_PLAN §30)
 
   /** The newer version that was found, if any. */
@@ -659,7 +666,7 @@ async function main() {
   }
   /** Opens by itself only on the main menu, never over a level, and once per version. */
   function offerUpdate() {
-    if (!waiting || !menu.visible || Overlay.anyOpen || guide.isOpen || updatePanel.visible) return;
+    if (!waiting || hurryStreet || !menu.visible || Overlay.anyOpen || guide.isOpen || updatePanel.visible) return;
     if (!wasPutOff(waiting.version)) updatePanel.show(waiting);
   }
   const autoUpdate = () => { if (settings.updates) void lookForUpdate().then(offerUpdate); };
@@ -704,6 +711,7 @@ async function main() {
 
   function pauseLevel(ask = false) {
     if (hurryStreet) { hurryStreet(); return; }
+    if (game.landing) return;
     if (ui.resultUp) { leaveLevel(); return; }
     game.enabled = false;
     pause.show(now.def.name, { confirmLeave: ask || settings.confirmLeave, ask });
@@ -754,6 +762,23 @@ async function main() {
     return false;
   }
 
+  let reminded = false;
+  /** The player came in by tapping the daily reminder: today's puzzle, over whatever was open. */
+  function openReminded() {
+    if (ui.screen === 'title') { reminded = true; return; } // the first tap starts the sound, and then this
+    reminded = false;
+    // Not over a badge, a gift or the ending, nor over work that isn't saved. The menu marks the daily anyway.
+    if (hurryStreet || game.landing || editor.visible || updatePanel.visible || !playableDailies().length) return;
+    const go = () => {
+      if (guide.isOpen) guide.close();
+      for (let i = 0; i < 9 && Overlay.anyOpen; i++) Overlay.closeTop();
+      open(dailyTarget(dailyRef()));
+    };
+    if (photo.active) photo.back();
+    if (home.visible) void home.hide().then(go);
+    else go();
+  }
+
   async function share(text: string) {
     if (isNative && await shareTextNative(text) !== 'failed') return;
     try {
@@ -770,8 +795,8 @@ async function main() {
   // ---------------------------------------------------------------- build the screens
 
   const ui = new Ui(root, {
-    onBegin: () => { sound.unlock(); sound.startPad(); if (!playLink()) { if (Object.keys(progress.levels).length || loadSession()) toMenu(); else void start(chapterTarget(0, 0)!); } greetRestored(); },
-    onBack: () => { if (settings.confirmLeave && !ui.resultUp && game.timeline() > 0) pauseLevel(true); else leaveLevel(); },
+    onBegin: () => { sound.unlock(); sound.startPad(); if (reminded) openReminded(); else if (!playLink()) { if (Object.keys(progress.levels).length || loadSession()) toMenu(); else void start(chapterTarget(0, 0)!); } greetRestored(); greetWardrobe(); },
+    onBack: () => { if (game.landing) return; if (settings.confirmLeave && !ui.resultUp && game.timeline() > 0) pauseLevel(true); else leaveLevel(); },
     onPause: () => pauseLevel(),
     onUndo: () => game.undo(),
     onScrubStart: () => {
@@ -907,6 +932,7 @@ async function main() {
     ({ settings, progress } = d);
     seenAchievements = Object.keys(progress.achievements).length;
     clearSession(); // it belonged to the old progress
+    if (Object.keys(progress.levels).length) keepDates();
     void saveProgress(progress);
     void saveSettings(settings);
     applySettings();
@@ -919,6 +945,7 @@ async function main() {
 
   installPress();
   applySettings();
+  if (Object.keys(progress.levels).length) keepDates(); // a save from before the street has none yet
   // Behind the title: the level in progress, or the first unsolved one, idling.
   const last = loadSession();
   const lastTarget = last?.moves ? findTarget(last.ref) : null;
@@ -948,7 +975,7 @@ async function main() {
     () => { sound.suspend(false); autoUpdate(); },
   );
   autoUpdate();
-  onReminderTap(() => { if (!playableDailies().length) return; hideScreens(); void start(dailyTarget(dailyRef()), { leaveFirst: true }); });
+  onReminderTap(openReminded);
   // Permission taken away, or a new phone that never gave it: the switch should say what is true.
   if (settings.reminder && canRemind && !(await mayRemind())) changeSettings({ ...settings, reminder: false });
   else void refreshReminders(settings, progress);

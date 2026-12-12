@@ -121,13 +121,19 @@ let playing: Moment | null = null;
 
 /** Plays it, and resolves when the screen is the level's again. */
 export async function play(m: Moment): Promise<void> {
+  // Until it covers the screen, a tap would still reach whatever is underneath.
+  const shield = document.createElement('div');
+  shield.style.cssText = 'position:fixed;inset:0;z-index:9999';
+  document.body.append(shield);
   try {
     // The first one of a session brings new shaders: have them ready before it starts, but never wait long.
     await Promise.race([m.ready(), new Promise((r) => setTimeout(r, 400))]);
     playing = m;
     m.open();
+    shield.remove();
     await m.finished;
   } finally {
+    shield.remove();
     playing = null;
     m.close();
   }

@@ -269,7 +269,10 @@ export function mergeProgress(a: ProgressV2, b: ProgressV2): ProgressV2 {
       best: Math.max(a.daily.best, b.daily.best),
       results: join(a.daily.results, b.daily.results, (x, y) => ({ ...(x.moves <= y.moves ? x : y), flawless: x.flawless || y.flawless })),
     },
-    custom: [...a.custom, ...b.custom.filter((l) => !a.custom.some((x) => x.id === l.id || x.code === l.code))],
+    custom: [...a.custom.map((l) => {
+      const twin = b.custom.find((x) => x.code === l.code);
+      return twin?.best !== undefined && (l.best === undefined || twin.best < l.best) ? { ...l, best: twin.best } : l;
+    }), ...b.custom.filter((l) => !a.custom.some((x) => x.id === l.id || x.code === l.code))],
     photos: Math.max(a.photos, b.photos),
     petted: Math.max(a.petted, b.petted),
     began: a.began && b.began ? earlier(a.began, b.began) : a.began ?? b.began,

@@ -15,8 +15,9 @@ const LINES: readonly ((name: string) => string)[] = [
   (n) => `${n} has been practising. Not well.`,
 ];
 
-/** The next week of reminders at `time` ('19:00', local), none for a day whose puzzle is solved. */
-export function planReminders(now: Date, time: string, solved: (date: string) => boolean, streak: number, name: string): Reminder[] {
+/** The next week of reminders at `time` ('19:00', local), none for a day whose puzzle is solved.
+ *  `streakOn` is the streak as it will stand on that day if nothing is solved before it. */
+export function planReminders(now: Date, time: string, solved: (date: string) => boolean, streakOn: (ref: string) => number, name: string): Reminder[] {
   const [h, m] = time.split(':').map(Number);
   const brick = name || 'The brick';
   const out: Reminder[] = [];
@@ -24,7 +25,7 @@ export function planReminders(now: Date, time: string, solved: (date: string) =>
     const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, h, m);
     // Dailies turn over at midnight UTC, so ask about the puzzle that is out at that very moment.
     if (at.getTime() <= now.getTime() || solved(dailyDate(dailyRef(at)))) continue;
-    const last = out.length === REMINDER_DAYS - 1;
+    const last = out.length === REMINDER_DAYS - 1, streak = streakOn(dailyRef(at));
     out.push({
       at, title: 'Bricked',
       // Only the first one can know the streak is still alive.

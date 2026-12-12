@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_MEDALS, GIFTS, giftsBetween, nextGift } from '../src/core/rewards';
 import { REMINDER_DAYS, planReminders } from '../src/core/reminder';
+import { currentStreak } from '../src/core/daily';
 
 describe('gifts', () => {
   it('come in order, each once, the last for every medal there is', () => {
@@ -22,7 +23,7 @@ describe('gifts', () => {
 describe('the daily reminder', () => {
   const now = new Date(2026, 11, 12, 10, 0);
   const plan = (o: { time?: string; solved?: string[]; streak?: number; name?: string } = {}) =>
-    planReminders(now, o.time ?? '19:00', (d) => !!o.solved?.includes(d), o.streak ?? 0, o.name ?? '');
+    planReminders(now, o.time ?? '19:00', (d) => !!o.solved?.includes(d), () => o.streak ?? 0, o.name ?? '');
   it('knocks once a day for a week, then stops', () => {
     const p = plan();
     expect(p).toHaveLength(REMINDER_DAYS);
@@ -34,6 +35,13 @@ describe('the daily reminder', () => {
     expect(plan({ time: '09:30' })[0].at.getDate()).toBe(13);
     const day = new Date(2026, 11, 12, 19, 0).toISOString().slice(0, 10);
     expect(plan({ solved: [day] })[0].at.getDate()).toBe(13);
+  });
+  it('never promises a streak that will be over by then', () => {
+    const daily = { lastSolved: '2026-12-11', streak: 4, best: 4, results: {} };
+    const at = (time: string) => planReminders(now, time, () => false, (ref) => currentStreak(daily, ref), '')[0];
+    expect(at('19:00').body).toMatch(/Day 5/);
+    expect(at('09:30').at.getDate()).toBe(13);
+    expect(at('09:30').body).not.toMatch(/streak/);
   });
   it('mentions the streak once and uses the brick’s name', () => {
     expect(plan({ streak: 4 })[0].body).toMatch(/Day 5/);

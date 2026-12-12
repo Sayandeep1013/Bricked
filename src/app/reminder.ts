@@ -27,7 +27,7 @@ export async function refreshReminders(s: SettingsV2, p: ProgressV2): Promise<vo
     await LocalNotifications.cancel({ notifications: IDS });
     if (!s.reminder || (await LocalNotifications.checkPermissions()).display !== 'granted') return;
     await LocalNotifications.createChannel({ id: CHANNEL, name: 'Daily puzzle', description: 'One a day, at the time you chose', importance: 3, vibration: false });
-    const plan = planReminders(new Date(), s.reminderAt, (d) => d in p.daily.results, currentStreak(p.daily), p.brickName ?? '');
+    const plan = planReminders(new Date(), s.reminderAt, (d) => d in p.daily.results, (ref) => currentStreak(p.daily, ref), p.brickName ?? '');
     if (!plan.length) return;
     await LocalNotifications.schedule({
       notifications: plan.map((r, i) => ({
