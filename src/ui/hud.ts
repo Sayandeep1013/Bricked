@@ -84,6 +84,8 @@ export class Overlay {
     return !!top;
   }
 
+  static get anyOpen() { return Overlay.stack.length > 0; }
+
   get visible() { return Overlay.stack.includes(this); }
 
   q<T extends HTMLElement = HTMLElement>(sel: string) { return this.el.querySelector(sel) as T; }

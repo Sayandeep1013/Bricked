@@ -171,7 +171,8 @@
   line-height: 18px;
   text-align: center;
 }
-.menu-badge[hidden] { display: none; }
+.menu-badge[hidden], .menu-new[hidden] { display: none; }
+.menu-new { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
 
 /* Entrance: the words settle, the brick is set down between them, then the buttons rise in turn. */
 .menu:not(.hidden) .menu-word { animation: rise 700ms var(--ease-out) backwards; }

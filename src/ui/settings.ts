@@ -1,6 +1,7 @@
 // The full-screen settings page (GAME_PLAN §19). Every change is handed to main at once, so sound,
 // theme and the HUD answer while the player is still dragging.
 import type { SettingsV2, ThemeId } from '../app/store';
+import { canUpdate } from '../app/updates';
 import { sound } from '../audio/sound';
 import { PALETTES } from '../render/palette';
 import { Overlay, pageHtml } from './hud';
@@ -11,6 +12,8 @@ export interface SettingsHandlers {
   onImport(code: string): boolean;
   onReset(): void;
   onClose(): void;
+  /** "Check now": asks, opens the update panel if there is one, and says how it went. */
+  onCheckUpdate(): Promise<'new' | 'current' | 'offline'>;
 }
 
 type Key = keyof SettingsV2;
@@ -127,7 +130,13 @@ const BODY = `
     </div>`)}
   ${group('About', `
     <div class="pn-row">${lab('Bricked', 'Made with calm')}<span class="pn-value" data-v="version"></span></div>
-    <div class="pn-row">${lab('Privacy', 'No data leaves your device.')}</div>
+    ${canUpdate ? `<div class="pn-row pn-stack">
+      <div class="pn-line">${lab('Updates', 'New versions install right here, over this one')}
+        <button class="pn-btn" data-p="update">Check now</button></div>
+      <p class="pn-msg" data-m="update" role="status"></p>
+    </div>
+    ${toggle('updates', 'Look for updates', 'Asks GitHub when the app opens, a few times a day at most')}` : ''}
+    <div class="pn-row">${lab('Privacy', canUpdate ? 'Your progress stays on this device. Only update checks use the internet.' : 'No data leaves your device.')}</div>
     <details class="pn-row pn-stack">
       <summary>${lab('Credits and licences', 'The open-source work this game stands on')}</summary>
       <ul class="pn-licences">
@@ -163,6 +172,7 @@ export class SettingsPage {
     this.ov.q('[data-v="version"]').textContent = `v${about.version}`;
     if (!this.ov.visible) {
       for (const f of ['export', 'import', 'reset']) { this.fold(f, false); this.say(f, ''); }
+      if (canUpdate) this.say('update', '');
       this.ov.q<HTMLDetailsElement>('details').open = false;
       this.ov.q('.pn-body').scrollTop = 0;
     }
@@ -234,6 +244,7 @@ export class SettingsPage {
         this.say('export', '');
         break;
       case 'copy': void this.copy(); break;
+      case 'update': void this.update(b); break;
       case 'import-open': this.fold('import', !!this.ov.q('[data-f="import"]').hidden, true); break;
       case 'import': {
         const ok = this.h.onImport(this.code());
@@ -248,6 +259,14 @@ export class SettingsPage {
         this.say('reset', 'All clear. A fresh start.');
         break;
     }
+  }
+
+  private async update(b: HTMLButtonElement) {
+    b.disabled = true;
+    this.say('update', 'Checking…');
+    const r = await this.h.onCheckUpdate();
+    b.disabled = false;
+    this.say('update', r === 'new' ? 'A new version is ready.' : r === 'current' ? 'You have the newest version.' : 'Couldn’t check. Are you online?', r === 'offline');
   }
 
   /** The pasted code; messengers like to wrap long lines, so whitespace is dropped. */

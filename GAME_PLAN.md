@@ -1165,3 +1165,21 @@ L1–L3 are the on-ramp: Q4–Q7 don't apply, because simple is the point there.
 
 **What it can't tell:** whether a level is *fun*. The rules catch the things that make a puzzle dull, unfair or broken; a person
 still plays each one. If a level fails, change the level, not the limit.
+
+## 30. In-app updates
+
+The Android app updates itself: the player never visits a website or a file manager.
+
+- **Finding one.** When the app opens or comes back (at most every 6 hours; Settings › About › Look for updates turns it off),
+  or at once from Settings › About › Check now. It reads the repo's latest GitHub release. Drafts and pre-releases don't count.
+- **Offering it.** A panel on the main menu, never over a level, once per version. After "Later", a dot stays on Settings.
+- **Installing it.** Download with a progress bar, then these checks, then Android's own installer service:
+  the file comes from this repo's releases, matches the SHA-256 GitHub publishes, is this app, is newer, and has the same signature.
+- **What Android insists on.** The player turns on "Allow from this source" once. Android 12+ may still show its own
+  "Update this app?" dialog. Replacing an app always closes it: `UpdateReceiver` opens it again, or leaves a
+  notification where Android doesn't let it. Continue then returns to the same move.
+- **Publishing one.** Bump the version in `package.json`, write `docs/release-notes.md` (its first five bullets show in the
+  panel), and push the tag `vX.Y.Z`. CI refuses a tag that doesn't match or a build without the release key.
+- **Google Play** doesn't allow apps that update themselves. A Play build must drop the plugin and its permissions.
+- Code: `src/core/release.ts` (pure, tested), `src/app/updates.ts`, `src/ui/update.ts`, `UpdaterPlugin.java`, `UpdateReceiver.java`.
+  `?update-test` in a dev build fakes a release.

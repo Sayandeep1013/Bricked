@@ -10,6 +10,8 @@ export interface MenuState {
   continue: { label: string } | null;
   dailySolved: boolean; streak: number;
   medals: number; totalMedals: number; newAchievements: number;
+  /** A newer version of the app is waiting. */
+  update: boolean;
 }
 export interface MenuHandlers {
   onContinue(): void; onPlay(): void; onChapters(): void; onDaily(): void; onCreate(): void;
@@ -44,7 +46,7 @@ const glyphs = {
 type Action = 'start' | 'daily' | 'chapters' | 'create' | 'settings' | 'stats' | 'achievements' | 'wardrobe' | 'guide';
 
 const small = (a: Action, label: string) =>
-  `<button class="btn" data-m="${a}" aria-label="${label}" title="${label}">${icon[a as keyof typeof icon]}${a === 'achievements' ? '<i class="menu-badge" aria-hidden="true" hidden></i>' : ''}</button>`;
+  `<button class="btn" data-m="${a}" aria-label="${label}" title="${label}">${icon[a as keyof typeof icon]}${a === 'achievements' ? '<i class="menu-badge" aria-hidden="true" hidden></i>' : a === 'settings' ? '<i class="menu-new" aria-hidden="true" hidden></i>' : ''}</button>`;
 
 export class Menu {
   private el: HTMLElement;
@@ -133,6 +135,9 @@ export class Menu {
     badge.hidden = s.newAchievements <= 0;
     badge.textContent = s.newAchievements > 9 ? '9+' : String(s.newAchievements);
     q('[data-m="achievements"]').setAttribute('aria-label', `Achievements${s.newAchievements > 0 ? `, ${s.newAchievements} new` : ''}`);
+
+    q('.menu-new').hidden = !s.update;
+    q('[data-m="settings"]').setAttribute('aria-label', `Settings${s.update ? ', a new version is ready' : ''}`);
 
     if (this.visible) return;
     this.shownAt = performance.now();

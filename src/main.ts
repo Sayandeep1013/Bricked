@@ -10,6 +10,7 @@ import { activeTweens, setReducedMotion, updateTweens } from './anim/motion';
 import { Game, type GameSnapshot } from './app/game';
 import { haptic, isNative, setHaptics, setupNative, shareTextNative } from './app/platform';
 import { registerPwa } from './app/pwa';
+import { checkForUpdate, resumeFor, wasPutOff } from './app/updates';
 import {
   type CustomLevel, type ProgressV2, type SettingsV2, exportCode, importCode, loadAll, resetAll, saveProgress, saveSettings,
 } from './app/store';
@@ -20,6 +21,7 @@ import { type Counters, addInto, emptyCounters } from './core/counters';
 import { applyDailyResult, currentStreak, dailyDate, dailyLevel, dailyRef, playableDailies, shareLine } from './core/daily';
 import { type LevelDef, parseLevel } from './core/level';
 import { type AttemptFacts, medalCount, medalsFor, mergeRecord } from './core/medals';
+import type { Update } from './core/release';
 import { clearSession, loadSession, saveSession } from './core/session';
 import { solve } from './core/solver';
 import { PALETTES, type ThemeName } from './render/palette';
@@ -41,6 +43,7 @@ import { Scrubber } from './ui/scrubber';
 import { SettingsPage } from './ui/settings';
 import { StatsPage } from './ui/stats';
 import { Toasts } from './ui/toast';
+import { UpdatePanel } from './ui/update';
 import { Wardrobe } from './ui/wardrobe';
 
 CHAPTERS.forEach((c) => c.levels.forEach(parseLevel)); // fail fast on a broken level
@@ -379,9 +382,28 @@ async function main() {
       medals: medalCount(progress),
       totalMedals: CHAPTERS.reduce((n, c) => n + c.levels.length * 3, 0),
       newAchievements: Math.max(0, Object.keys(progress.achievements).length - seenAchievements),
+      update: waiting !== null,
     });
   }
-  function toMenu() { leaveHud(); refreshMenu(); }
+  function toMenu() { leaveHud(); refreshMenu(); offerUpdate(); }
+
+  // ---------------------------------------------------------------- updates (GAME_PLAN §30)
+
+  /** The newer version that was found, if any. */
+  let waiting: Update | null = null;
+  async function lookForUpdate(force = false) {
+    const r = await checkForUpdate(force);
+    if (r.state !== 'offline') waiting = r.state === 'new' ? r.update : null;
+    if (menu.visible) refreshMenu();
+    return r.state;
+  }
+  /** Opens by itself only on the main menu, never over a level, and once per version. */
+  function offerUpdate() {
+    if (!waiting || !menu.visible || Overlay.anyOpen || guide.isOpen || updatePanel.visible) return;
+    if (resumeFor() === waiting.version) updatePanel.resume(waiting);
+    else if (!wasPutOff(waiting.version)) updatePanel.show(waiting);
+  }
+  const autoUpdate = () => { if (settings.updates || resumeFor()) void lookForUpdate().then(offerUpdate); };
 
   function toMap() {
     leaveHud();
@@ -570,7 +592,13 @@ async function main() {
     onImport: (code) => { const r = importCode(code); if (r) replaceAll(r); return !!r; },
     onReset: () => { clearSession(); void resetAll().then(replaceAll); },
     onClose: () => { settingsPage.hide(); resumePlay(); },
+    onCheckUpdate: async () => {
+      const state = await lookForUpdate(true);
+      if (state === 'new' && settingsPage.visible) updatePanel.show(waiting!);
+      return state;
+    },
   });
+  const updatePanel = new UpdatePanel(root, { onInstall: () => keepAll(), onClose: () => { if (menu.visible) refreshMenu(); } });
   const stats = new StatsPage(root, { onClose: () => stats.hide() });
   const achievements = new AchievementsPage(root, { onClose: () => { achievements.hide(); if (menu.visible) refreshMenu(); } });
   const wardrobe = new Wardrobe(root, {
@@ -632,8 +660,9 @@ async function main() {
       return false; // title and main menu: leave the app
     },
     () => { keepAll(); sound.suspend(true); },
-    () => sound.suspend(false),
+    () => { sound.suspend(false); autoUpdate(); },
   );
+  autoUpdate();
 
   // Audio may be interrupted (calls, other apps): any later touch or key resumes it. Safe to repeat.
   const wake = () => sound.unlock();

@@ -539,3 +539,16 @@ textarea.pn-input { font-size: max(16px, calc(14px * var(--ts))); line-height: 1
 .rm .card.shown .card-medals { animation: none; }
 .rm .pn-medal.stamp i { animation: fade-in 240ms ease both; }
 .rm .pn-medal.stamp i::after { animation: none; }
+
+/* ---------- update panel ---------- */
+.pn-update .pn-sheet { padding-top: 22px; }
+.pn-update header small { color: var(--ink-soft); font-size: calc(14px * var(--ts)); }
+.pn-notes { list-style: none; max-width: 40ch; margin: 0 auto 14px !important; font-size: calc(15px * var(--ts)); line-height: 1.45; }
+.pn-notes li { position: relative; padding: 4px 0 4px 18px; }
+.pn-notes li::before { content: ''; position: absolute; left: 2px; top: 0.85em; width: 7px; height: 7px; background: var(--accent); transform: rotate(45deg) scale(0.8); }
+.pn-say { max-width: 36ch; margin: 0 auto 16px !important; text-align: center; font-size: calc(15px * var(--ts)); line-height: 1.45; color: var(--ink-soft); text-wrap: balance; font-variant-numeric: tabular-nums; }
+.pn-bar { height: 10px; margin: 0 0 18px; border-radius: 5px; overflow: hidden; background: rgb(var(--ink-rgb) / 0.14); }
+.pn-bar i { display: block; height: 100%; border-radius: 5px; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform 120ms linear; }
+.pn-bar.busy i { transform: none !important; animation: pn-busy 1.4s ease-in-out infinite; }
+.pn-rm .pn-bar.busy i { animation: none; }
+@keyframes pn-busy { 50% { opacity: 0.45; } }

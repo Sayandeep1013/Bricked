@@ -30,6 +30,8 @@ export interface SettingsV2 {
   classic: boolean;
   hints: 'stuck' | 'always' | 'off';
   confirmLeave: boolean;
+  /** Look for a new version when the app opens (the Android app only). */
+  updates: boolean;
   skin: SkinId;
 }
 
@@ -53,7 +55,7 @@ export interface ProgressV2 {
 export const DEFAULT_SETTINGS: SettingsV2 = {
   v: 2, master: 80, music: 60, effects: 80, musicalMoves: true, haptics: 'gentle', theme: 'auto', reduceMotion: 'system',
   largerText: false, highContrast: false, showMoves: true, showPar: true, trail: true, input: 'swipe', sensitivity: 'normal',
-  ghost: true, leftHanded: false, classic: false, hints: 'stuck', confirmLeave: false, skin: 'terracotta',
+  ghost: true, leftHanded: false, classic: false, hints: 'stuck', confirmLeave: false, updates: true, skin: 'terracotta',
 };
 /** Read-only. For a fresh save that can be changed, use `migrateProgress(null)`. */
 export const DEFAULT_PROGRESS: ProgressV2 = {
@@ -115,6 +117,7 @@ export function migrateSettings(raw: unknown): SettingsV2 {
     classic: flag(s.classic, d.classic),
     hints: oneOf(s.hints, ['stuck', 'always', 'off'], d.hints),
     confirmLeave: flag(s.confirmLeave, d.confirmLeave),
+    updates: flag(s.updates, d.updates),
     skin: oneOf(s.skin, SKIN_IDS, d.skin),
   };
 }
